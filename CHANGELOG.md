@@ -6,6 +6,9 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+### Mudado
+- O site agora fica neste repositório, na pasta `site/`, e o endereço mudou para https://thiagotechmaker.github.io/scrapcade.os/ (o antigo, `/scrapcade/`, deixou de existir).
+
 ## [0.22.2-beta] - 2026-11-19
 
 Achados do teste que abre um jogo de cada console pelo menu, com um pen drive arrumado por console.
