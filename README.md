@@ -11,7 +11,7 @@
 
 **Computador velho vira videogame.** O ScrapCade OS é um Linux próprio que liga direto num menu de jogos. Roda em PCs de 64 bits e em PCs antigos de 32 bits, por BIOS antigo ou UEFI, do pen drive ou instalado no HD.
 
-<p align="center"><a href="https://github.com/thiagotechmaker/scrapcade.os/releases/latest"><b>Baixar a versão mais nova</b></a> · <a href="https://thiagotechmaker.github.io/scrapcade/">Site</a> · <a href="https://github.com/thiagotechmaker/scrapcade.os/discussions">Conversas</a></p>
+<p align="center"><a href="https://github.com/thiagotechmaker/scrapcade.os/releases/latest"><b>Baixar a versão mais nova</b></a> · <a href="https://thiagotechmaker.github.io/scrapcade.os/">Site</a> · <a href="https://github.com/thiagotechmaker/scrapcade.os/discussions">Conversas</a></p>
 
 ## Sobre e capturas
 
@@ -52,7 +52,7 @@ O mesmo menu roda num analisador de laboratório reaproveitado: [ScrapCade no iC
 
 ## Hardware suportado
 
-Para ligar: PC de 64 bits com 2 GB de memória, ou PC de 32 bits (Pentium 4, Pentium M, Atom) com 1 GB. O que cada console pede está na [tabela do site](https://thiagotechmaker.github.io/scrapcade/#consoles).
+Para ligar: PC de 64 bits com 2 GB de memória, ou PC de 32 bits (Pentium 4, Pentium M, Atom) com 1 GB. O que cada console pede está na [tabela do site](https://thiagotechmaker.github.io/scrapcade.os/#consoles).
 
 | Máquina | Boot | Vídeo | Som | Rede | Situação |
 |---|---|---|---|---|---|
@@ -99,6 +99,7 @@ A cada versão, `tests/conferir-bibliotecas.py` confere que todo console tem emu
 ├── tests/                           testes automáticos no QEMU e telas de referência
 ├── scripts/                         publicar-versao.ps1
 ├── docs/                            detalhes técnicos, composição, roteiro e capturas
+├── site/                            o site (HTML, CSS e JS, sem build), publicado pela main em thiagotechmaker.github.io/scrapcade.os
 └── VERSION                          número da versão (SemVer)
 ```
 
