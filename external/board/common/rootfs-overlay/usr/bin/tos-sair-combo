@@ -2,9 +2,18 @@
 # ScrapCade: fecha um emulador que nao e do RetroArch (xemu, RPCS3) com o mesmo atalho dos outros consoles:
 # Select + Start no controle, ou Esc segurado por 2 s no teclado. Le os /dev/input/event* direto (sem biblioteca).
 # Uso: tos-sair-combo <trecho do comando do emulador>     (ex.: /usr/lib/xemu)   Termina quando o emulador fecha.
+#      tos-sair-combo --segurar 2 <numero do processo>
+#        RetroArch: ele mesmo sai com Select + Start, mas so depois de terminar de abrir o jogo. Se os botoes ficarem
+#        segurados 2 s e ele continuar ali, esta travado (carregando ou congelado): fecha a forca.
 import glob, os, select, signal, struct, sys, time
 
-ALVO = sys.argv[1].encode()
+args = sys.argv[1:]
+SEGURAR = 0.0
+if len(args) >= 2 and args[0] == "--segurar":
+    SEGURAR = float(args[1])
+    args = args[2:]
+ALVO = args[0].encode()
+PID = int(args[0]) if args[0].isdigit() else 0
 FMT = "llHHi"                      # struct input_event: timeval (2 longs), type, code, value
 TAM = struct.calcsize(FMT)
 EV_KEY, KEY_ESC = 1, 1
@@ -13,6 +22,8 @@ PARES = [(314, 315), (296, 297)]
 
 
 def pids():
+    if PID:
+        return [PID] if os.path.exists("/proc/%d" % PID) else []
     out = []
     for c in glob.glob("/proc/[0-9]*/cmdline"):
         try:
@@ -42,7 +53,7 @@ def fechar():
             pass
 
 
-fds, apertados, esc_desde, ultima_busca = {}, set(), None, 0.0
+fds, apertados, esc_desde, combo_desde, ultima_busca = {}, set(), None, None, 0.0
 for _ in range(100):              # espera o emulador aparecer (ate 10 s)
     if pids():
         break
@@ -74,6 +85,11 @@ while pids():
                 apertados.discard(codigo)
             if codigo == KEY_ESC:
                 esc_desde = time.time() if valor else None
-    if any(a in apertados and b in apertados for a, b in PARES) or (esc_desde and time.time() - esc_desde > 2):
+    combo = any(a in apertados and b in apertados for a, b in PARES)
+    combo_desde = (combo_desde or time.time()) if combo else None
+    if (combo and time.time() - combo_desde >= SEGURAR) or (esc_desde and time.time() - esc_desde > 2):
+        if SEGURAR:
+            print("tos-sair-combo: o emulador nao respondeu ao Select + Start; fechado a forca", flush=True)
+            open("/tmp/tos-saiu-forcado", "w").close()
         fechar()
         break
