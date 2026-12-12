@@ -8,7 +8,7 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ### Corrigido
 - Um `.chd` solto (pela página do celular ou fora da pasta do console) ia sempre para o PlayStation. Agora o organizador lê o disco e manda para o console certo: Sega CD, Saturn, PC Engine CD, 3DO, Dreamcast, Neo Geo CD, PSP ou PS2 (conferido com discos reais de 3DO e Sega CD).
-- Jogo travado no carregamento (ou congelado) não tinha saída: o Select + Start só funcionava depois que o emulador terminava de abrir. Agora, segurando Select + Start por 2 segundos, o emulador que não responder é fechado e o menu volta.
+- Jogo travado no carregamento (ou congelado) não tinha saída: o Select + Start só funcionava depois que o emulador terminava de abrir. Agora, segurando Select + Start por 2 segundos, o emulador que não responder é fechado e o menu volta. A tela "Abrindo…" e o painel "Como jogar" avisam disso.
 
 ### Mudado
 - O site agora fica neste repositório, na pasta `site/`, e o endereço mudou para https://thiagotechmaker.github.io/scrapcade.os/ (o antigo, `/scrapcade/`, deixou de existir).

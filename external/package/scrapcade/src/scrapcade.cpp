@@ -1530,7 +1530,7 @@ static const char *optAjuda(int o) {
     case OPT_SSH: return "Acesso pelo terminal de outro computador, para manutenção. Deixe desligado se não usa: é mais seguro.";
     case OPT_CONTROLE: return "Ensina ao ScrapCade os botões de um controle que ele não conhece (os genéricos). Aperte cada botão que aparecer na tela.";
     case OPT_DESKTOP: return "Abre uma área de trabalho com gerenciador de arquivos, navegador e editor de texto. Para sair, feche a sessão e o ScrapCade volta.";
-    case OPT_HELP: return "Mostra os atalhos que valem em todo jogo: Select + Start sai, Select + X abre o menu do emulador, salvar e carregar.";
+    case OPT_HELP: return "Mostra os atalhos que valem em todo jogo: Select + Start sai (segurado 2 s fecha jogo travado), Select + X abre o menu do emulador, salvar e carregar.";
     case OPT_BIOS: return "Confere as BIOS de cada console (PS1, PS2, Saturn, DS...). Verde: certa. Vermelho: falta ou é o arquivo errado.";
     case OPT_ATUALIZAR: return "Procura a versão nova do ScrapCade na internet, baixa e confere. Jogos e saves não são mexidos, e se a nova não ligar ele volta sozinho para a anterior.";
     case OPT_INSTALL: return "Copia o ScrapCade para o HD ou SSD do computador, para ligar sem o pen drive. Na tela seguinte: apagar o disco inteiro ou instalar ao lado do Windows.";
@@ -1820,6 +1820,7 @@ static void openHelp() {
         "",
         "Durante o jogo:",
         "   Select + Start: sair do jogo (salva sozinho e continua de onde parou)",
+        "   Travou? Segure Select + Start por 2 segundos",
         "   Select + X: menu do emulador     Select + RB / LB: salvar / carregar",
         "",
         "No teclado: setas, Enter (jogar), F (favorito), D (detalhes),",
@@ -4224,6 +4225,7 @@ static void play() {
                accent(g->sys->color), 1);
         T.draw("Select + X: menu     Select + RB: salvar     Select + LB: carregar     Select + Y: print", G.W / 2.0f, G.H * 0.62f + 18 * u, 9.5f,
                false, 0xFFDDE1E8, 1);
+        T.draw("Travou ao abrir? Segure Select + Start por 2 segundos", G.W / 2.0f, G.H * 0.62f + 34 * u, 9.5f, false, 0xFFB8BEC8, 1);
         SDL_RenderPresent(G.r);
         SDL_PumpEvents();
         SDL_Delay(33);
