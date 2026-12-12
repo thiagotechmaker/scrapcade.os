@@ -2,13 +2,15 @@
 // Conversao do Organizer.java do iChroma. Licenca: GPLv3.
 //
 //  - ROM solta: vai para o console pela extensao. .bin grande ou citado por um .cue: CD de PlayStation.
-//  - Imagem de disco (.iso, .rvz...): o console sai do cabecalho do disco (GameCube, Wii, PSP, PS1/PS2).
+//  - Imagem de disco (.iso, .rvz, .chd): o console sai do cabecalho do disco (GameCube, Wii, PSP, PS1/PS2, CDs da
+//    Sega, PC Engine CD, 3DO, Dreamcast, Neo Geo CD).
 //  - .zip com ROM dentro: tira a ROM (ou o .cue com as faixas) e apaga o zip.
 //  - .zip de Neo Geo (tem c1 e m1): vai para neogeo/, e a BIOS que vier junto vira neogeo/neogeo.zip.
 //  - .zip de arcade: vai para arcade/ se o FBNeo conhece o conjunto (fbneo.idx). Com .exe dentro: PC (DOS).
 //  - O resto vai para nao_reconhecidos/, para o usuario ver o que nao entrou.
 #pragma once
 #include "catalogo.h"
+#include "chd.h"
 #include "meta.h"
 
 #include <chrono>
@@ -100,6 +102,12 @@ static uint32_t be32(const unsigned char *b) { return uint32_t(b[0]) << 24 | b[1
 
 // Console de uma imagem de disco, pelo cabecalho. "" se nao reconheceu.
 static std::string discKind(const std::string &p) {
+    // .chd (disco comprimido): o console sai das faixas e do comeco do disco. Se nao der para ler (versao antiga
+    // do formato), fica no PlayStation, como era ate a v0.22.
+    if (endsWith(lower(p), ".chd")) {
+        std::string k = Chd::kind(p);
+        return k.empty() ? "psx" : k;
+    }
     FILE *f = fopen(p.c_str(), "rb");
     if (!f) return "";
     unsigned char h[0x60] = {0}, v[0x30] = {0}, x[0x14] = {0};
@@ -167,7 +175,7 @@ static std::string folder(const std::string &file) {
         {"easyrpg", {".easyrpg"}},
         {"quake", {".quake"}},
         {"cavestory", {".cavestory"}},
-        {"psx", {".cue", ".pbp", ".m3u", ".chd"}},
+        {"psx", {".cue", ".pbp", ".m3u"}},
         {"nds", {".nds"}},
         {"3ds", {".3ds", ".cci", ".cxi", ".3dsx"}},
         {"gamecube", {".gcm", ".ciso"}},
@@ -176,7 +184,7 @@ static std::string folder(const std::string &file) {
         {"dreamcast", {".cdi", ".gdi"}},
         {"dos", {".dosz"}},
         {"doom", {".wad"}},
-        {"?", {".iso", ".rvz"}},
+        {"?", {".iso", ".rvz", ".chd"}},
     };
     for (auto &t : T)
         for (auto e : t.second)
