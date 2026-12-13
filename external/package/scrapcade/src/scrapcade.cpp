@@ -862,6 +862,8 @@ static void ligarSync(bool on) {
 // Desempenho automatico: mede o PC (nucleos x MHz do processador e se a placa de video desenha de verdade)
 // e escolhe os emuladores mais leves nos PCs fracos. 0 fraco, 1 medio, 2 forte.
 static std::string glName;
+// OpenGL feito pelo processador (o Mesa sem placa de video que ele conheca)
+static bool glPorSoftware() { return glName.find("llvmpipe") != std::string::npos || glName.find("softpipe") != std::string::npos; }
 static const char *DESEMPENHO[] = {"Fraco (emuladores leves)", "Médio", "Forte"};
 static int medirDesempenho(std::string *conta = nullptr) {
     int nucleos = 0; double mhz = 0;
@@ -874,7 +876,7 @@ static int medirDesempenho(std::string *conta = nullptr) {
     long khz = 0;
     if (mx >> khz && khz > 0) mhz = khz / 1000.0;
     double pontos = nucleos * mhz / 1000.0;   // ex.: 2 nucleos de 1,6 GHz = 3,2
-    bool softGL = glName.find("llvmpipe") != std::string::npos || glName.find("softpipe") != std::string::npos;
+    bool softGL = glPorSoftware();
     int c = pontos < 5 ? 0 : pontos < 14 ? 1 : 2;
     if (softGL && c > 0) c--;
     if (conta) {
@@ -967,7 +969,15 @@ static float fGiroSai = 0;
 static const bool PARADO = getenv("SCRAPCADE_PARADO") != nullptr;   // bateria: miniaturas sem giro, para as fotos
 static bool algoPorCima();
 // A miniatura do meio gira sozinha? Nao no PC leve, na bateria, com painel por cima, protecao de tela ou menu de energia.
-static bool giraAgora() { return desempenhoIdx() > 0 && !PARADO && !algoPorCima() && !protecaoOn && !energiaMenu; }
+// Placa de video desenhando de verdade: nem o OpenGL pelo processador nem o renderizador por software do SDL
+static bool videoAcelerado() {
+    SDL_RendererInfo ri;
+    if (!G.r || SDL_GetRendererInfo(G.r, &ri) != 0 || (ri.flags & SDL_RENDERER_SOFTWARE)) return false;
+    return !glPorSoftware();
+}
+static bool giraAgora() {
+    return Fileira::gira(desempenhoIdx(), videoAcelerado()) && !PARADO && !algoPorCima() && !protecaoOn && !energiaMenu;
+}
 static unsigned geracaoListas = 0;       // muda a cada buildFilters: as contagens da fileira refazem
 static std::map<std::string, std::string> memoriaLista;   // por lista, o ultimo jogo escolhido nela (com o menu aberto)
 static bool inicioConsoles() { return prefs["inicio"] != "todos"; }   // painel: Tela inicial
@@ -1432,7 +1442,7 @@ static void drawFileira() {
         fpos = float(falvo);
     }
     if (!fAnimando && giraAgora() && !all.empty()) fGiro += std::min<Uint32>(now - fGiroQuadro, 50) / 1000.0f;   // so conta girando
-    if (desempenhoIdx() == 0) fGiro = 0;   // PC leve: o do meio fica no angulo de descanso
+    if (!Fileira::gira(desempenhoIdx(), videoAcelerado())) fGiro = 0;   // leve ou sem aceleracao: o do meio descansa
     fGiroQuadro = now;
     int n = int(filters.size());
     uint32_t c0 = Fileira::cor(fid), c1 = c0;
@@ -3980,6 +3990,8 @@ static void login(int i) {
     ANIM_MS = prefs["anim"] == "rapida" ? 130 : 200;
     showCovers = prefs["covers"] != "0";
     showBackdrop = prefs["backdrop"] != "0";
+    fprintf(stderr, "scrapcade: desempenho %d no perfil %s%s\n", desempenhoIdx(), p.id.c_str(),
+            videoAcelerado() ? "" : ", video sem aceleracao (miniatura parada)");   // a bateria le o nivel do perfil
     clearCards();
     clearBacks();
     buildFilters();
