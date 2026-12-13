@@ -91,9 +91,7 @@ No notebook, ligue pelo pen drive (tecla do menu de boot: F12, F9, F8 ou Esc, co
 
 O kernel traz os controladores USB 1.1/2.0/3.0, SATA, NVMe e leitor de cartão SD, para achar o pen drive e o HD também em máquinas antigas. As placas de vídeo (Intel, AMD, NVIDIA pelo Nouveau) são módulos: só a da máquina é carregada.
 
-**Painel Sistema** (botão **Select** ou tecla **Tab**), em seções: Jogos, Jogando, Aparência, Controle e som, Tela e energia, Rede e Sistema (com **motor gráfico**, **modo desktop**, como jogar, informações, reiniciar e desligar). No alto aparecem o IP, o endereço da página e o uso de CPU, memória e disco.
-
-**Modo desktop** (Sistema > Modo desktop): Fluxbox com um pacote leve de programas: **navegador** (MiniBrowser do WebKitGTK no 64 bits, NetSurf no 32), **arquivos** (PCManFM), **editor de texto** (L3afpad), **planilhas** (Gnumeric: `.xls`, `.xlsx`, `.ods`, `.csv`), **vídeos e músicas** (mpv), **imagens** (feh), **PDF** (MuPDF), **terminal** e **volume do som**. PDF, imagens, vídeos, músicas, textos e planilhas abrem com dois cliques no gerenciador de arquivos. O menu abre com o botão direito ou **Alt + F1**. **O que o navegador baixa vai para "Jogos novos"** e entra sozinho no console certo (o ScrapCade não traz endereço de jogos). "Voltar ao modo jogo" reabre o ScrapCade. LibreOffice não existe no Buildroot.
+**Painel Sistema** (botão **Select** ou tecla **Tab**), em seções: Jogos, Jogando, Aparência, Controle e som, Tela e energia, Rede e Sistema (com **motor gráfico**, como jogar, informações, reiniciar e desligar). No alto aparecem o IP, o endereço da página e o uso de CPU, memória e disco.
 
 ## Pen drive com jogos e central de downloads
 

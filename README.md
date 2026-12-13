@@ -44,7 +44,6 @@ Os jogos das capturas foram liberados de graça pelos autores: de fãs, com lice
 - **Jogando:** voltar de onde parou, pacote completo de filtros (um por console), molduras, proporção, run-ahead, FPS na tela, emulador de cada console, jogar online, conquistas (RetroAchievements). Select + Start sai; Select + X abre o menu do emulador; Select + Y tira print.
 - **Jogos:** jogos grátis que os autores liberaram, trazer do pen drive (o pen drive arrumado por console vai direto para a pasta certa), central de downloads com o progresso de cada um, gerenciador de arquivos, BIOS dos consoles, cópia dos saves.
 - **Sistema:** Wi-Fi, Bluetooth, pasta na rede do Windows, SSH, saves sincronizados (Syncthing), botão de energia com menu, fuso horário, desempenho ajustado ao PC, atualização A/B (se a nova não ligar, volta para a anterior), instalar no HD ou ao lado do Windows, página do celular em português ou inglês.
-- **Modo desktop:** navegador, gerenciador de arquivos, editor de texto, planilha (Gnumeric), leitor de PDF e imagens, player de vídeo e música.
 
 </details>
 
@@ -95,7 +94,7 @@ A cada versão, `tests/conferir-bibliotecas.py` confere que todo console tem emu
 │   ├── board/x86_64/                boot (GRUB, syslinux, initramfs), kernel, scripts de imagem e .iso
 │   ├── board/common/                rootfs-overlay: comandos tos-*, serviços, configuração do RetroArch
 │   └── package/                     scrapcade (o menu, C++/SDL2), retroarch, núcleos libretro, xash3d-fwgs,
-│                                    xemu e RPCS3 (AppImages oficiais) e os programas do modo desktop
+│                                    xemu e RPCS3 (AppImages oficiais)
 ├── tests/                           testes automáticos no QEMU e telas de referência
 ├── scripts/                         publicar-versao.ps1
 ├── docs/                            detalhes técnicos, composição, roteiro e capturas

@@ -6,6 +6,10 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+### Removido
+- O modo desktop saiu, com os programas dele: navegador, gerenciador de arquivos, editor de texto, planilha, leitor de PDF e de imagens e player de vídeo. Tudo o que o menu faz continua: os arquivos no painel, a página do celular, a pasta na rede e os downloads. Com isso o `.iso` ficou 125 MB menor na versão de 64 bits (de 857 para 732 MB) e 83 MB menor na de 32 bits (de 581 para 498 MB).
+- Os arquivos que estavam na pasta `system/desktop` da SCRAP-DADOS continuam lá; nada foi apagado.
+
 ## [0.22.3-beta] - 2026-12-13
 
 ### Corrigido
