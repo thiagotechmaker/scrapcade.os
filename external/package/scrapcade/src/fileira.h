@@ -134,4 +134,10 @@ inline float yaw(float off, float segundosNoCentro, bool gira) {
     return a * (-YAW_LADO * sinal) + (1 - a) * (YAW_DESCANSO + (gira ? GIRO * segundosNoCentro : 0));
 }
 
+
+// O item do meio gira sozinho? So no PC medio ou forte (0 leve, 1 medio, 2 forte) e com a placa de video desenhando:
+// sem aceleracao, cada quadro da tela inteira sai do processador, e o giro a 60 quadros por segundo ocupava todos os
+// nucleos (377% numa maquina virtual de 4 nucleos). Parado, ele fica no angulo de descanso, como no leve.
+inline bool gira(int desempenho, bool videoAcelerado) { return desempenho > 0 && videoAcelerado; }
+
 }  // namespace Fileira

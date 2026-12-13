@@ -40,6 +40,10 @@ int main() {
     CHECK(Fileira::cor("") == 0xFF2B68C8);   CHECK(Fileira::cor("*rec") == 0xFF2EE6A6); CHECK(Fileira::cor("*fav") == 0xFFFFC83D);
     CHECK(Fileira::cor("*top") == 0xFFF0782A); CHECK(Fileira::cor("*col:x") == 0xFF8A8F98); CHECK(Fileira::cor("nes") == 0xFFC93636);
     CHECK(Fileira::cor("nao-existe") == 0xFF8A8F98);
+    // gira: o do meio gira sozinho so no medio e no forte, e so com video acelerado (sem aceleracao, cada quadro
+    // da tela inteira sai do processador e o giro ocupava todos os nucleos)
+    CHECK(!Fileira::gira(0, true)); CHECK(Fileira::gira(1, true)); CHECK(Fileira::gira(2, true));
+    CHECK(!Fileira::gira(0, false)); CHECK(!Fileira::gira(1, false)); CHECK(!Fileira::gira(2, false));
     // posicoes e angulos
     CHECK(perto(Fileira::escala(0), 1)); CHECK(perto(Fileira::escala(-3), 0.62f)); CHECK(perto(Fileira::brilho(1), 0.88f));
     CHECK(perto(Fileira::deslocX(1, 100, 1000), 91)); CHECK(perto(Fileira::deslocX(2, 100, 1000), 161));
