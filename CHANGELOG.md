@@ -6,9 +6,12 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+## [0.22.3-beta] - 2026-12-13
+
 ### Corrigido
 - Um `.chd` solto (pela página do celular ou fora da pasta do console) ia sempre para o PlayStation. Agora o organizador lê o disco e manda para o console certo: Sega CD, Saturn, PC Engine CD, 3DO, Dreamcast, Neo Geo CD, PSP ou PS2 (conferido com discos reais de 3DO e Sega CD).
 - Jogo travado no carregamento (ou congelado) não tinha saída: o Select + Start só funcionava depois que o emulador terminava de abrir. Agora, segurando Select + Start por 2 segundos, o emulador que não responder é fechado e o menu volta. A tela "Abrindo…" e o painel "Como jogar" avisam disso.
+- O teste automático do boot pela BIOS antiga falhava à toa com o PC mais lento: apertava as teclas antes de a BIOS preparar o teclado, ela desistia do teclado e o menu de boot não respondia. Agora o teste espera o menu aparecer na tela. E a conferência dos jogos organizados espera até 2 minutos (com a internet lenta, o download das capas atrasa o organizador).
 
 ### Mudado
 - O site agora fica neste repositório, na pasta `site/`, e o endereço mudou para https://thiagotechmaker.github.io/scrapcade.os/ (o antigo, `/scrapcade/`, deixou de existir).
