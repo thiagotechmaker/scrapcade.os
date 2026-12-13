@@ -152,6 +152,47 @@ for tentativa in 1 2; do   # o QEMU as vezes cai ao ligar ("dumped core"): uma s
 done
 log "som: $(python3 -c 'import wave,struct,sys
 w=wave.open(sys.argv[1]);d=w.readframes(w.getnframes());s=struct.unpack("<%dh"%(len(d)//2),d[:len(d)//2*2]);print("tocou" if max(map(abs,s or [0]))>1000 else "silencio")' teste/som2.wav)"
+# ---------------------------------------------------------------- Xbox e PS3: o X abre so para os dois emuladores
+# Arquivos falsos (bytes aleatorios criados agora e um HD vazio do qemu-img; nada da Microsoft ou da Sony). O que aprova e o
+# registro que o tos-jogar grava em logs/<sistema>.log (saida do xinit): o X abriu, o emulador ligou dentro dele e nenhum
+# programa pediu biblioteca que falta. O registro e lido pela pagina na mesma ligada, depois que o Esc segurado fecha o
+# emulador e o menu volta: o que o tos-jogar escreve demora a chegar ao disco, e com a QEMU desligada antes ele sumia.
+# Processador "max": o xemu usa instrucoes que o processador padrao da QEMU nao tem e fecharia na hora, sem dizer nada.
+# As fotos ficam fora do z_*: com BIOS falsa a tela do emulador muda de uma vez para outra (quem olha e uma pessoa).
+resumo_x() {   # $1 = sistema, $2 = o que o emulador escreve no registro quando liga
+  local t i
+  for i in $(seq 12); do t=$(curl -sf -m 10 "$W/fs/baixar?p=$(enc "Registros/$1.log")") && break; sleep 5; done   # menu de volta
+  if echo "$t" | grep -qE "error while loading shared libraries|cannot open shared object"; then echo "biblioteca faltando: $(echo "$t" | grep -m1 -oE '[^ ]+\.so[^ :]*')"
+  elif ! echo "$t" | grep -q "X.Org X Server"; then echo "X nao abriu: $(echo "$t" | tail -2 | tr '\n' ' ' | cut -c1-120)"
+  elif ! echo "$t" | grep -q "$2"; then echo "X abriu, mas o emulador nao ligou: $(echo "$t" | tail -2 | tr '\n' ' ' | cut -c1-120)"
+  else echo "X abriu, sem biblioteca faltando"; fi; }
+pasta() { curl -s -m 10 -X POST "$W/fs/pasta?a=$(enc "$1")&n=$(enc "$2")" -o /dev/null; }   # como o "Nova pasta"
+mkdir -p teste/x
+for f in Complex_4627.bin PS3UPDAT.PUP "Teste Xbox.iso" EBOOT.BIN; do head -c 1048576 /dev/urandom > "teste/x/$f"; done
+head -c 512 /dev/urandom > teste/x/mcpx_1.0.bin                                      # do tamanho do de verdade
+rm -f teste/x/xbox_hdd.qcow2; qemu-img create -q -f qcow2 teste/x/xbox_hdd.qcow2 8G   # HD vazio
+D=teste/t-x.img; cp $I/disk.img $D; truncate -s 3G $D
+NX="-cpu max -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080"
+(
+  sleep 30; senha; sleep 60
+  k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+  pasta roms xbox; pasta roms ps3   # num disco novo so existe a pasta roms/ports
+  for f in mcpx_1.0.bin Complex_4627.bin xbox_hdd.qcow2 PS3UPDAT.PUP; do
+    log "envio bios/$f: $(up "teste/x/$f" "fs/enviar?a=bios&n=$(enc "$f")")"; done
+  log "envio xbox/Teste Xbox.iso: $(up "teste/x/Teste Xbox.iso" "fs/enviar?a=$(enc roms/xbox)&n=$(enc "Teste Xbox.iso")")"
+  # PS3: o jogo e uma pasta com PS3_GAME/USRDIR/EBOOT.BIN, e o menu cria sozinho o atalho Teste PS3.ps3 (atalho sem a
+  # pasta ele apaga)
+  pasta roms/ps3 "Teste PS3"; pasta "roms/ps3/Teste PS3" PS3_GAME; pasta "roms/ps3/Teste PS3/PS3_GAME" USRDIR
+  log "envio ps3/Teste PS3: $(up teste/x/EBOOT.BIN "fs/enviar?a=$(enc "roms/ps3/Teste PS3/PS3_GAME/USRDIR")&n=EBOOT.BIN")"
+  sleep 15   # Todos: Teste PS3, Teste Xbox, PortMaster; o carrossel continua no PortMaster (estava na tela antes dos envios)
+  k left; sleep 2; k ret; sleep 40; echo "screendump $TOS/teste/emu_xbox.ppm"; sleep 1
+  echo "sendkey esc 3000"; sleep 15; log "xbox: $(resumo_x xbox xemu_version)"
+  # o menu volta no ultimo jogo aberto (Teste Xbox), com o PS3 a esquerda. O RPCS3 pergunta se instala o firmware (falso):
+  # o Esc segurado fecha a pergunta, e sem firmware ele recusa o EBOOT.BIN falso e volta para o menu
+  k left; sleep 2; k ret; sleep 40; echo "screendump $TOS/teste/emu_ps3.ppm"; sleep 1
+  echo "sendkey esc 3000"; sleep 15; log "ps3: $(resumo_x ps3 "RPCS3: SYS")"
+  echo quit
+) | timeout 600 $Q $EFI -drive file=$D,format=raw,if=virtio $NX > teste/q-x.log 2>&1
 log "fim: $(ls teste/z_*.ppm | wc -l) capturas"
 fi   # fim da parte principal
 [ "$PARTE" != principal ] && source "$TOS/tests/testar-extra.sh"   # pen drive, tema proprio, perfis, instalar no HD, atualizacao
