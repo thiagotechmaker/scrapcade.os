@@ -12,6 +12,7 @@
 // organizacao automatica da pasta "Jogos novos" (organizar.h), tudo numa thread de fundo.
 #include "gfx.h"
 #include "catalogo.h"
+#include "fileira.h"
 #include "meta.h"
 #include "capas.h"
 #include "organizar.h"
@@ -948,7 +949,32 @@ static bool naColecao(const std::string &c, const Game &g) { return prefs.count(
 static std::vector<std::string> filters;
 static std::string filter = F_ALL;
 
+// Fileira de consoles (tela inicial do PC): um item para cada lista que o LB/RB percorre. O A abre os jogos do item.
+static bool naFileira = false;
+static std::string fid = F_ALL;          // item escolhido (um dos filters)
+static float fpos = 0, fFrom = 0;        // posicao animada da fileira, como o pos do carrossel
+static int falvo = 0;                    // sem limite: o item e mod(falvo, filters.size()), como o target
+static bool fAnimando = false;
+static Uint32 fInicio = 0, fChegou = 0;  // comeco do deslize; quando o item chegou ao meio
+static unsigned geracaoListas = 0;       // muda a cada buildFilters: as contagens da fileira refazem
+static std::map<std::string, std::string> memoriaLista;   // por lista, o ultimo jogo escolhido nela (com o menu aberto)
+static bool inicioConsoles() { return prefs["inicio"] != "todos"; }   // painel: Tela inicial
+static void voltarFileira();
+static void lembrarLista();
+static void aplicarTelaInicial();
+
+// Anda n itens na fileira, com o mesmo deslize do carrossel
+static void andarFileira(int n) {
+    if (filters.size() < 2) return;
+    fFrom = fpos;
+    falvo += n;
+    fInicio = lastMove = SDL_GetTicks();
+    fAnimando = true;
+    fid = filters[Fileira::pular(0, falvo, int(filters.size()))];
+}
+
 static void buildFilters() {
+    std::vector<std::string> antigos = filters;
     filters = {F_ALL};
     bool fav = false, top = false, rec = false;
     for (auto &g : all) { if (isFav(g)) fav = true; if (plays(g) > 0) top = true; if (quando(g) > 0) rec = true; }
@@ -963,6 +989,14 @@ static void buildFilters() {
         if (tem || vazios) filters.push_back(s.id);
     }
     if (std::find(filters.begin(), filters.end(), filter) == filters.end()) filter = F_ALL;
+    geracaoListas++;
+    if (naFileira) {   // a fileira mudou com ela na tela: fica no mesmo item, ou no vizinho da esquerda que continua
+        int i = Fileira::manterSelecao(antigos, filters, fid);
+        fid = filters[i];
+        falvo = i;
+        fpos = fFrom = float(i);
+        fAnimando = false;
+    }
 }
 
 static void pixelText(const std::string &txt, float cx, float cy, float units, uint32_t cor, float maxw);
@@ -976,17 +1010,39 @@ static std::string filterName(const std::string &id) {
     return "Todos";
 }
 
+static const int MAX_CONTINUAR = 12;   // "Continuar jogando" mostra no maximo 12 jogos
+
+// O jogo entra na lista id? (a mesma regra para o carrossel e para a contagem da fileira)
+static bool naLista(const Game &g, const std::string &id) {
+    if (id == F_FAV && !isFav(g)) return false;
+    if (id == F_TOP && plays(g) <= 0) return false;
+    if (id == F_REC && quando(g) <= 0) return false;
+    if (id.rfind(F_COL, 0) == 0 && !naColecao(id.substr(F_COL.size()), g)) return false;
+    if (!id.empty() && id[0] != '*' && g.sys->id != id) return false;
+    return true;
+}
+
+// Quantos jogos a lista id abre (embaixo do nome, na fileira). Refaz a conta so quando as listas mudam.
+static int contarLista(const std::string &id) {
+    static std::string cid = "\x01";
+    static unsigned cger = 0;
+    static int cn = 0;
+    if (id != cid || cger != geracaoListas) {
+        cn = 0;
+        for (auto &g : all)
+            if (naLista(g, id)) cn++;
+        if (id == F_REC) cn = std::min(cn, MAX_CONTINUAR);
+        cid = id;
+        cger = geracaoListas;
+    }
+    return cn;
+}
+
 static void applyFilter(int keepIndex = -1) {
     cartoesPonto = filter == F_REC;
     view.clear();
-    for (auto &g : all) {
-        if (filter == F_FAV && !isFav(g)) continue;
-        if (filter == F_TOP && plays(g) <= 0) continue;
-        if (filter == F_REC && quando(g) <= 0) continue;
-        if (filter.rfind(F_COL, 0) == 0 && !naColecao(filter.substr(F_COL.size()), g)) continue;
-        if (!filter.empty() && filter[0] != '*' && g.sys->id != filter) continue;
-        view.push_back(g);
-    }
+    for (auto &g : all)
+        if (naLista(g, filter)) view.push_back(g);
     if (filter != F_TOP && filter != F_REC) {   // Ordenar jogos (painel): nome e a ordem de sempre
         int o = ordemAtual();
         if (o == 1) std::stable_sort(view.begin(), view.end(), [](const Game &a, const Game &b) {
@@ -1002,7 +1058,7 @@ static void applyFilter(int keepIndex = -1) {
         std::stable_sort(view.begin(), view.end(), [](const Game &a, const Game &b) { return plays(a) > plays(b); });
     if (filter == F_REC) {   // do mais recente para o mais antigo, no maximo 12
         std::stable_sort(view.begin(), view.end(), [](const Game &a, const Game &b) { return quando(a) > quando(b); });
-        if (view.size() > 12) view.resize(12);
+        if (view.size() > size_t(MAX_CONTINUAR)) view.resize(MAX_CONTINUAR);
     }
     target = keepIndex >= 0 && !view.empty() ? std::min(keepIndex, int(view.size()) - 1) : 0;
     pos = float(target);
@@ -1033,18 +1089,25 @@ static void pill(const std::string &label, float x, float cy, float &outW) {
     outW = w;
 }
 
-static void topBar(const Game *g) {
+// Na fileira (itemFileira): o console do item a esquerda e quantos consoles ela tem no meio
+static void topBar(const Game *g, const std::string *itemFileira = nullptr) {
     float u = G.u, h = TOP_H * u, cy = h / 2;
     G.fillRect(0, 0, float(G.W), h, 0xB8303338);
     float x = 10 * u;
-    if (g) drawWhiteLogo(g->sys, x, cy - 8.5f * u, 92 * u, 17 * u, false);
-    x += 92 * u + 8 * u;
-    G.fillRect(x, cy - 7 * u, std::max(1.0f, 0.7f * u), 14 * u, 0x55FFFFFF);
-    x += 7 * u + std::max(1.0f, 0.7f * u);
-    if (g) T.draw(emuNome(g->sys), x, cy, 8, false, 0xCCFFFFFF, 0, G.W * 0.30f - x);
-    // filtro no meio
+    const Sys *sl = g ? g->sys : itemFileira ? Fileira::sistema(*itemFileira) : nullptr;
+    if (itemFileira && !sl) {   // Todos, as listas especiais e as colecoes: so o nome
+        T.draw(filterName(*itemFileira), x, cy, 10.5f, true, 0xFFFFFFFF, 0, G.W * 0.30f - x);
+    } else {
+        if (sl) drawWhiteLogo(sl, x, cy - 8.5f * u, 92 * u, 17 * u, false);
+        x += 92 * u + 8 * u;
+        G.fillRect(x, cy - 7 * u, std::max(1.0f, 0.7f * u), 14 * u, 0x55FFFFFF);
+        x += 7 * u + std::max(1.0f, 0.7f * u);
+        if (sl) T.draw(emuNome(sl), x, cy, 8, false, 0xCCFFFFFF, 0, G.W * 0.30f - x);
+    }
+    // filtro no meio (na fileira, quantos consoles ela tem)
     if (filters.size() >= 2) {
-        std::string f = filterName(filter) + "  (" + std::to_string(view.size()) + ")";
+        std::string f = itemFileira ? "Consoles (" + std::to_string(Fileira::consoles(filters)) + ")"
+                                    : filterName(filter) + "  (" + std::to_string(view.size()) + ")";
         float bpx = std::max(1.0f, std::floor(9.5f * G.u / 7.0f + 0.5f));   // bloco das letras de pixel (tema 8 bits)
         float fw = (theme == PIXEL ? Pixel::largura(Pixel::maiuscula(f), bpx) : T.width(f, 10.5f, true)) + 14 * u,
               lb = T.width("LB", 7.5f, true) + 10 * u,
@@ -1117,9 +1180,17 @@ static void pixelText(const std::string &txt, float cx, float cy, float units, u
     }
 }
 
-static void titleBar(const Game *g) {
+// Na fileira (itemFileira): o nome do item e quantos jogos ele tem
+static void titleBar(const Game *g, const std::string *itemFileira = nullptr) {
     float u = G.u, h = TITLE_H * u, y = G.H - (TITLE_H + HINT_H) * u;
     G.fillRect(0, y, float(G.W), h, 0xB8303338);
+    if (itemFileira) {
+        std::string t = filterName(*itemFileira);
+        if (theme == PIXEL) pixelText(T.tr(t), G.W / 2.0f, y + h * 0.36f, 13, 0xFFFFD34E, G.W - 32 * u);
+        else T.draw(t, G.W / 2.0f, y + h * 0.36f, 13.5f, false, 0xFFFFFFFF, 1, G.W - 32 * u);
+        T.draw(Fileira::contagem(contarLista(*itemFileira)), G.W / 2.0f, y + h * 0.78f, 8.5f, false, 0xDDFFFFFF, 1);
+        return;
+    }
     if (!g) return;
     std::string t = (isFav(*g) ? "★  " : "") + g->title;
     if (theme == PIXEL) pixelText((isFav(*g) ? "+ " : "") + g->title, G.W / 2.0f, y + h * 0.36f, 13, 0xFFFFD34E, G.W - 32 * u);
@@ -1134,10 +1205,30 @@ static void hintBar() {
     float u = G.u, h = HINT_H * u, y = G.H - h;
     bool white = theme == AURORA;
     G.fillRect(0, y, float(G.W), h, white ? 0xF7FFFFFF : 0xA0000000);
-    static const char *H[] = {"lr", "escolher", "a", "jogar", "x", "favorito", "y", "detalhes",
-                              "lb rb", "filtrar", "select", "sistema"};
-    float x = 12 * u, cy = y + h / 2, s = 15.5f * u;
-    for (int i = 0; i < 12; i += 2) {
+    // botoes e o que fazem: na fileira, nas listas com a Tela inicial em Consoles, e o de sempre (Todos os jogos)
+    static const std::vector<const char *> FILEIRA = {"lr", "escolher", "a", "ver jogos", "lb rb", "pular", "start", "continuar",
+                                                      "select", "sistema"},
+        LISTA = {"lr", "escolher", "a", "jogar", "x", "favorito", "y", "detalhes", "b", "consoles", "lb rb", "outro console",
+                 "select", "sistema"},
+        SEMPRE = {"lr", "escolher", "a", "jogar", "x", "favorito", "y", "detalhes", "lb rb", "filtrar", "select", "sistema"};
+    std::vector<const char *> H = naFileira ? FILEIRA : inicioConsoles() ? LISTA : SEMPRE;
+    if (naFileira && Fileira::indice(filters, F_REC) < 0) H.erase(H.begin() + 6, H.begin() + 8);   // sem jogo para continuar
+    float x = 12 * u, cy = y + h / 2, s = 15.5f * u, letra = 9.5f, vao = 13 * u;
+    auto largura = [&] {   // a barra toda, com a letra e o vao de agora
+        float w = 0;
+        for (size_t i = 0; i + 1 < H.size(); i += 2) {
+            std::stringstream ss(H[i]);
+            std::string k;
+            while (ss >> k) w += s + u;
+            w += 2 * u + T.width(H[i + 1], letra, false) + vao;
+        }
+        return w - vao;
+    };
+    if (largura() > G.W - 24 * u) {   // nao cabe (tela 4:3 com letra grande): vao menor e, se precisar, letra menor
+        vao = 6 * u;
+        while (letra > 6 && largura() > G.W - 24 * u) letra -= 0.5f;
+    }
+    for (size_t i = 0; i + 1 < H.size(); i += 2) {
         std::stringstream ss(H[i]);
         std::string k;
         while (ss >> k) {
@@ -1147,8 +1238,8 @@ static void hintBar() {
             }
             x += s + u;
         }
-        T.draw(H[i + 1], x + 2 * u, cy, 9.5f, false, white ? 0xFF5E6269 : 0xFFE6E9F0);
-        x += 2 * u + T.width(H[i + 1], 9.5f, false) + 13 * u;
+        T.draw(H[i + 1], x + 2 * u, cy, letra, false, white ? 0xFF5E6269 : 0xFFE6E9F0);
+        x += 2 * u + T.width(H[i + 1], letra, false) + vao;
     }
 }
 
@@ -1174,6 +1265,40 @@ static void drawEmpty() {
         uint32_t c = i == 3 ? 0xFFFFD479 : 0xFFFFFFFF;
         T.draw(L[i], G.W / 2.0f, cy + (i - 2.5f) * 16 * u, i == 0 ? 14 : 10, i == 0, c, 1);
     }
+}
+
+// Fileira de consoles: o fundo na cor do item (no deslize, misturando os dois vizinhos) e as barras.
+// Sem nenhum jogo, a explicacao de como mandar jogos fica no lugar das miniaturas.
+static void drawFileira() {
+    Uint32 now = SDL_GetTicks();
+    if (fAnimando) {   // o mesmo deslize do carrossel
+        float t = float(now - fInicio) / ANIM_MS;
+        if (t >= 1) { t = 1; fAnimando = false; fChegou = now; }
+        float e = 1 - (1 - t) * (1 - t) * (1 - t);
+        fpos = fFrom + (falvo - fFrom) * e;
+    } else {
+        fpos = float(falvo);
+    }
+    int n = int(filters.size());
+    uint32_t c0 = Fileira::cor(fid), c1 = c0;
+    float fr = 0;
+    if (n) {
+        int i0 = int(std::floor(fpos));
+        fr = fpos - i0;
+        c0 = Fileira::cor(filters[mod(i0, n)]);
+        c1 = Fileira::cor(filters[mod(i0 + 1, n)]);
+    }
+    SDL_RenderCopy(G.r, background(c0), nullptr, nullptr);
+    if (fr > 0.01f && c1 != c0 && theme != AURORA) {
+        SDL_Texture *b1 = background(c1);
+        SDL_SetTextureAlphaMod(b1, Uint8(fr * 255));
+        SDL_RenderCopy(G.r, b1, nullptr, nullptr);
+        SDL_SetTextureAlphaMod(b1, 255);
+    }
+    if (all.empty()) drawEmpty();
+    topBar(nullptr, &fid);
+    titleBar(nullptr, &fid);
+    hintBar();
 }
 
 // ------------------------------------------------------------------ detalhes (Y), como o Home.showDetails
@@ -1236,7 +1361,7 @@ static void drawDetails() {
 // ------------------------------------------------------------------ painel Sistema (Select), como o Home.buildOptions
 
 enum { OPT_PERFIL, OPT_JOGOS, OPT_ARQUIVOS, OPT_ENERGIA, OPT_THEME, OPT_FONTE, OPT_ANIM, OPT_COVERS, OPT_BG, OPT_ENGINE, OPT_VOLUME, OPT_REDE, OPT_BLUETOOTH, OPT_SAMBA, OPT_SSH, OPT_CONTROLE, OPT_HELP, OPT_BIOS, OPT_ATUALIZAR, OPT_INSTALL, OPT_INFO, OPT_GRATIS, OPT_BACKUP, OPT_EJETAR, OPT_AUTOUPD, OPT_REBOOT, OPT_OFF,
-       OPT_ORDENAR, OPT_VAZIOS, OPT_CAPAS, OPT_LIMPAR, OPT_RESUME, OPT_FILTRO, OPT_PROPORCAO, OPT_RUNAHEAD, OPT_FPS, OPT_NUCLEO, OPT_RELOGIO, OPT_ENVIAR, OPT_PADRAO, OPT_PROTECAO, OPT_DESLIGAR, OPT_MUSICA, OPT_SONS, OPT_SUSPENDER, OPT_SHADER_SIS, OPT_MOLDURA, OPT_ONLINE, OPT_FUSO, OPT_CONQUISTAS, OPT_SYNC, OPT_DESEMPENHO, OPT_IDIOMA, OPT_CENTRAL, OPT_COUNT };
+       OPT_ORDENAR, OPT_VAZIOS, OPT_CAPAS, OPT_LIMPAR, OPT_RESUME, OPT_FILTRO, OPT_PROPORCAO, OPT_RUNAHEAD, OPT_FPS, OPT_NUCLEO, OPT_RELOGIO, OPT_ENVIAR, OPT_PADRAO, OPT_PROTECAO, OPT_DESLIGAR, OPT_MUSICA, OPT_SONS, OPT_SUSPENDER, OPT_SHADER_SIS, OPT_MOLDURA, OPT_ONLINE, OPT_FUSO, OPT_CONQUISTAS, OPT_SYNC, OPT_DESEMPENHO, OPT_IDIOMA, OPT_CENTRAL, OPT_INICIO, OPT_COUNT };
 static bool sysOpen = false;
 
 // Painel em secoes, como o menu de ajustes de um console de mesa: o dia a dia primeiro, o tecnico no fim.
@@ -1245,7 +1370,7 @@ struct Secao { const char *nome; std::vector<int> opts; };
 static const std::vector<Secao> SECOES = {
     {"JOGOS", {OPT_PERFIL, OPT_GRATIS, OPT_CENTRAL, OPT_JOGOS, OPT_ARQUIVOS, OPT_EJETAR, OPT_ORDENAR, OPT_VAZIOS, OPT_CAPAS, OPT_LIMPAR, OPT_BIOS, OPT_BACKUP}},
     {"JOGANDO", {OPT_RESUME, OPT_FILTRO, OPT_SHADER_SIS, OPT_MOLDURA, OPT_PROPORCAO, OPT_RUNAHEAD, OPT_FPS, OPT_NUCLEO, OPT_ONLINE, OPT_CONQUISTAS}},
-    {"APARÊNCIA", {OPT_THEME, OPT_FONTE, OPT_ANIM, OPT_COVERS, OPT_BG, OPT_PROTECAO}},
+    {"APARÊNCIA", {OPT_INICIO, OPT_THEME, OPT_FONTE, OPT_ANIM, OPT_COVERS, OPT_BG, OPT_PROTECAO}},
     {"CONTROLE E SOM", {OPT_CONTROLE, OPT_VOLUME, OPT_BLUETOOTH, OPT_MUSICA, OPT_SONS}},
     {"TELA E ENERGIA", {OPT_ENERGIA, OPT_DESLIGAR, OPT_RELOGIO, OPT_FUSO}},
     {"REDE", {OPT_REDE, OPT_SAMBA, OPT_SSH, OPT_ENVIAR, OPT_SYNC}},
@@ -1397,6 +1522,7 @@ static std::string optLabel(int i) {
     case OPT_EJETAR: return "Ejetar pen drive";
     case OPT_AUTOUPD: return std::string("Atualizar sozinho:   ‹ ") + (prefs["autoupd"] == "1" ? "Ligado" : "Desligado") + " ›";
     case OPT_FONTE: return std::string("Tamanho do texto:   ‹ ") + FONTES[nivelFonte()] + " ›";
+    case OPT_INICIO: return std::string("Tela inicial:   ‹ ") + (inicioConsoles() ? "Consoles" : "Todos os jogos") + " ›";
     case OPT_THEME: return std::string("Tema:   ‹ ") + temaNome() + " ›   (A: imagem)";
     case OPT_ANIM: return std::string("Animações:   ‹ ") + (ANIM_MS < 200 ? "Rápidas" : "Normais") + " ›";
     case OPT_COVERS: return std::string("Capas dos jogos:   ‹ ") + (showCovers ? "Mostrar" : "Ocultar") + " ›";
@@ -1505,6 +1631,7 @@ static const char *optAjuda(int o) {
     case OPT_PERFIL: return "Troca quem está jogando. Cada perfil tem os seus favoritos, saves, tema e preferências. A abre a tela \"Quem vai jogar?\".";
     case OPT_JOGOS: return "Abre os arquivos do pen drive aqui mesmo: escolha um jogo (ou uma pasta inteira) e ele vai para \"Jogos novos\". O ScrapCade leva cada jogo ao console certo, com capa e dados.";
     case OPT_ENERGIA: return "Economia: gasta menos bateria e esquenta menos, mas jogos pesados podem engasgar. Moderado: o meio-termo. Máximo: o processador sempre no talo, para PS2, GameCube e PSP.";
+    case OPT_INICIO: return "Consoles: o menu abre na fileira de consoles, e o A mostra os jogos de cada um. Todos os jogos: abre direto no carrossel com tudo, como até a v0.22.";
     case OPT_THEME: return "Muda as cores, o fundo e o jeito das capas. Com A você escolhe uma imagem (do pen drive ou da SCRAP-DADOS) e ela vira o fundo de um tema seu.";
     case OPT_ANIM: return "Normais: o carrossel desliza suave. Rápidas: anda mais depressa, bom para listas grandes ou computadores mais fracos.";
     case OPT_COVERS: return "Mostrar: desenha a capa de cada jogo. Ocultar: só o nome e a cor do console, mais leve para computadores antigos.";
@@ -1808,24 +1935,41 @@ static void openInfo() {
 
 static void openHelp() {
     textTitle = "Como jogar (botões)";
-    textLines = {
-        "No menu:",
-        "   Direcional ou analógico: escolher o jogo        A: jogar",
-        "   X: marcar ou desmarcar favorito        Y: detalhes do jogo",
-        "   LB / RB: filtrar (Todos, Favoritos, Mais jogados, cada console)",
-        "   Select: este painel Sistema",
+    bool consoles = inicioConsoles();   // Tela inicial em Consoles: a fileira e as listas de cada console
+    if (consoles)
+        textLines = {
+            "Na fileira de consoles:",
+            "   Direcional ou analógico: escolher        A: ver os jogos",
+            "   LB / RB: pular 5        Start: continuar jogando",
+            "Nos jogos:",
+            "   Direcional ou analógico: escolher o jogo        A: jogar",
+            "   X: marcar ou desmarcar favorito        Y: detalhes do jogo",
+            "   B: voltar para a fileira        LB / RB: outro console",
+            "   Select: este painel Sistema",
+        };
+    else
+        textLines = {
+            "No menu:",
+            "   Direcional ou analógico: escolher o jogo        A: jogar",
+            "   X: marcar ou desmarcar favorito        Y: detalhes do jogo",
+            "   LB / RB: filtrar (Todos, Favoritos, Mais jogados, cada console)",
+            "   Select: este painel Sistema",
+        };
+    std::vector<std::string> resto = {
         "",
         "Durante o jogo:",
         "   Select + Start: sair do jogo (salva sozinho e continua de onde parou)",
         "   Travou? Segure Select + Start por 2 segundos",
         "   Select + X: menu do emulador     Select + RB / LB: salvar / carregar",
         "",
-        "No teclado: setas, Enter (jogar), F (favorito), D (detalhes),",
-        "Q / E (filtrar), Tab (Sistema), Esc (voltar).",
+        consoles ? "No teclado: setas, Enter (A), Esc (B), F (favorito), D (detalhes),"
+                 : "No teclado: setas, Enter (jogar), F (favorito), D (detalhes),",
+        consoles ? "Q / E (LB / RB), C (Start), Tab (Sistema)." : "Q / E (filtrar), Tab (Sistema), Esc (voltar).",
         "",
         "Jogos novos: no navegador do PC ou celular, abra http://" + ipAddr() + ":" + std::to_string(Envio::PORT),
         "e arraste os jogos. Eles vão sozinhos para o console certo, com capa e dados.",
     };
+    textLines.insert(textLines.end(), resto.begin(), resto.end());
 }
 
 static void powerOff(bool restart) {
@@ -3000,6 +3144,20 @@ static void optAction(int dir) {
         for (size_t i = 0; i < view.size(); i++) if (view[i].key() == k) { target = int(i); pos = float(target); }
         break;
     }
+    case OPT_INICIO:   // Tela inicial: vale na hora
+        prefs["inicio"] = inicioConsoles() ? "todos" : "consoles";
+        if (inicioConsoles()) {
+            voltarFileira();
+        } else {   // o carrossel com tudo, no jogo que estava no meio (vindo da fileira, no ultimo aberto)
+            const Game *g = naFileira ? nullptr : current();
+            std::string k = g ? g->key() : prefs["ultimo"];
+            naFileira = false;
+            filter = F_ALL;
+            applyFilter();
+            for (size_t i = 0; i < view.size(); i++)
+                if (view[i].key() == k) { target = int(i); pos = float(target); break; }
+        }
+        break;
     case OPT_VAZIOS: prefs["vazios"] = prefLigada("vazios", false) ? "0" : "1"; buildFilters(); break;
     case OPT_CAPAS:
         if (dir == 0) {
@@ -3633,6 +3791,8 @@ static void login(int i) {
     applyFilter();
     for (size_t k = 0; k < view.size(); k++)
         if (view[k].key() == prefs["ultimo"]) { target = int(k); pos = float(target); break; }
+    memoriaLista.clear();   // a memoria das listas era de quem jogava antes
+    aplicarTelaInicial();   // cada perfil tem a sua Tela inicial (e o console do seu ultimo jogo)
     std::ofstream(PERFIL_AGORA) << p.id << "|" << p.nome << "\n";   // o tos-jogar usa (saves do perfil)
     toast("Olá, " + p.nome + "!", 2500);
 }
@@ -4005,12 +4165,41 @@ static bool perfisInput(int b) {
 
 // ------------------------------------------------------------------ desenho da tela
 
+// Paineis e avisos por cima do carrossel ou da fileira, e a tela pronta
+static void drawPorCima() {
+    drawDetails();
+    drawSystem();
+    drawTextPanel();
+    drawInstall();
+    drawRede();
+    drawBluetooth();
+    drawAtualizar();
+    drawPortMaster();
+    drawNavegador();
+    drawGratis();
+    drawCentral();
+    drawColecoes();
+    drawConfirmacao();
+    drawPerguntaHD();
+    drawControle();
+    drawTeclado();
+    drawEnergia();
+    drawToast();
+    drawProtecao();
+    SDL_RenderPresent(G.r);
+}
+
 static void render() {
     if (profStage) {   // tela de perfis no lugar do carrossel
         drawPerfis();
         drawTeclado();
         drawToast();
         SDL_RenderPresent(G.r);
+        return;
+    }
+    if (naFileira) {   // fileira de consoles no lugar do carrossel
+        drawFileira();
+        drawPorCima();
         return;
     }
     int n = int(view.size());
@@ -4068,26 +4257,7 @@ static void render() {
     topBar(g);
     titleBar(g);
     hintBar();
-    drawDetails();
-    drawSystem();
-    drawTextPanel();
-    drawInstall();
-    drawRede();
-    drawBluetooth();
-    drawAtualizar();
-    drawPortMaster();
-    drawNavegador();
-    drawGratis();
-    drawCentral();
-    drawColecoes();
-    drawConfirmacao();
-    drawPerguntaHD();
-    drawControle();
-    drawTeclado();
-    drawEnergia();
-    drawToast();
-    drawProtecao();
-    SDL_RenderPresent(G.r);
+    drawPorCima();
 }
 
 // ------------------------------------------------------------------ acoes
@@ -4099,6 +4269,12 @@ static void move(int dir) {
     target += dir;
     animStart = lastMove = SDL_GetTicks();
     animating = true;
+}
+
+// Setas, direcional e analogico: na fileira anda nela, fora dela no carrossel
+static void andar(int dir) {
+    if (naFileira) andarFileira(dir);
+    else move(dir);
 }
 
 static void nextFilter(int dir) {
@@ -4194,6 +4370,8 @@ static void play() {
         else toast("O " + g->sys->emu + " entra numa próxima versão do ScrapCade", 3500);
         return;
     }
+    lembrarLista();
+    std::ofstream("/tmp/tos-lista") << filter;   // a volta do jogo abre esta lista (Todos: o arquivo vazio)
     prefs["plays|" + g->key()] = std::to_string(plays(*g) + 1);
     prefs["quando|" + g->key()] = std::to_string((long)time(nullptr));
     prefs["ultimo"] = g->key();
@@ -4234,6 +4412,154 @@ static void trocaRapida() {
     applyFilter();
     clearCards();
     toast("Continuar jogando: A volta de onde você parou", 2500);
+}
+
+// ---- fileira de consoles e as listas de cada item (Tela inicial em Consoles)
+
+static void lembrarLista() {
+    if (const Game *g = current()) memoriaLista[filter] = g->key();
+}
+
+// Jogo do meio ao chegar numa lista: o lembrado dela, senao o ultimo aberto, senao o primeiro
+static void posicionarLista(const std::string &id) {
+    std::vector<std::string> chaves;
+    chaves.reserve(view.size());
+    for (auto &g : view) chaves.push_back(g.key());
+    auto m = memoriaLista.find(id);
+    target = Fileira::jogoInicial(chaves, m == memoriaLista.end() ? "" : m->second, prefs["ultimo"]);
+    pos = float(target);
+    animating = false;
+    lastMove = SDL_GetTicks();
+}
+
+static void trocaDeTela() {}   // esmaecer entre a fileira e a lista (vem com o desenho das miniaturas)
+
+// A na fileira: os jogos do item no carrossel
+static void abrirLista(const std::string &id) {
+    filter = id;
+    applyFilter();
+    clearCards();
+    posicionarLista(id);
+    naFileira = false;
+    trocaDeTela();
+}
+
+// B nas listas: de volta para a fileira, no item da lista de agora
+static void voltarFileira() {
+    lembrarLista();
+    details = false;
+    int i = std::max(Fileira::indice(filters, filter), 0);
+    fid = filters.empty() ? F_ALL : filters[i];
+    falvo = i;
+    fpos = fFrom = float(i);
+    fAnimando = false;
+    naFileira = true;
+    fChegou = SDL_GetTicks();
+    trocaDeTela();
+}
+
+// LB/RB nas listas: a lista vizinha, na ordem do LB/RB, sem passar pela fileira
+static void listaVizinha(int dir) {
+    if (filters.size() < 2) return;
+    lembrarLista();
+    int i = std::max(Fileira::indice(filters, filter), 0);
+    filter = filters[Fileira::pular(i, dir, int(filters.size()))];
+    applyFilter();
+    posicionarLista(filter);
+}
+
+// Start: "Continuar jogando"; de novo, de volta para a fileira
+static void startConsoles() {
+    if (filter == F_REC && !naFileira) { voltarFileira(); return; }
+    if (Fileira::indice(filters, F_REC) < 0) { toast("Nenhum jogo para continuar ainda: abra um jogo primeiro.", 3500); return; }
+    if (!naFileira) lembrarLista();
+    abrirLista(F_REC);
+    toast("Continuar jogando: A volta de onde você parou", 2500);
+}
+
+// O carrossel no ultimo jogo aberto, se ele esta na lista
+static void ficarNoUltimo() {
+    for (size_t i = 0; i < view.size(); i++)
+        if (view[i].key() == prefs["ultimo"]) { target = int(i); pos = float(target); break; }
+}
+
+// Tela inicial de quem esta jogando: a fileira, no console do ultimo jogo; com "Todos os jogos", o carrossel com tudo
+static void aplicarTelaInicial() {
+    details = false;
+    if (inicioConsoles()) {
+        int i = Fileira::inicial(filters, prefs["ultimo"]);
+        fid = filters.empty() ? F_ALL : filters[i];
+        falvo = i;
+        fpos = fFrom = float(i);
+        fAnimando = false;
+        naFileira = true;
+        fChegou = SDL_GetTicks();
+    } else {
+        naFileira = false;
+        filter = F_ALL;
+        applyFilter();
+        ficarNoUltimo();
+    }
+}
+
+// Botoes que mudam com a fileira. As setas e o direcional andam pelo switch de sempre (com a repeticao).
+enum class Tecla { Nada, A, B, X, Y, Lb, Rb, Start, Select };
+static Tecla teclaDoTeclado(SDL_Keycode k) {
+    switch (k) {
+    case SDLK_RETURN: case SDLK_SPACE: return Tecla::A;
+    case SDLK_ESCAPE: case SDLK_BACKSPACE: return Tecla::B;
+    case SDLK_f: case SDLK_x: return Tecla::X;
+    case SDLK_d: return Tecla::Y;
+    case SDLK_q: case SDLK_PAGEUP: return Tecla::Lb;
+    case SDLK_e: case SDLK_PAGEDOWN: return Tecla::Rb;
+    case SDLK_c: return Tecla::Start;
+    case SDLK_TAB: return Tecla::Select;
+    default: return Tecla::Nada;
+    }
+}
+static Tecla teclaDoControle(Uint8 b) {
+    switch (b) {
+    case SDL_CONTROLLER_BUTTON_A: return Tecla::A;
+    case SDL_CONTROLLER_BUTTON_B: return Tecla::B;
+    case SDL_CONTROLLER_BUTTON_X: return Tecla::X;
+    case SDL_CONTROLLER_BUTTON_Y: return Tecla::Y;
+    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return Tecla::Lb;
+    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return Tecla::Rb;
+    case SDL_CONTROLLER_BUTTON_START: return Tecla::Start;
+    case SDL_CONTROLLER_BUTTON_BACK: return Tecla::Select;
+    default: return Tecla::Nada;
+    }
+}
+
+// Na fileira, com nada por cima. true = tratou.
+static bool fileiraInput(Tecla t) {
+    switch (t) {
+    case Tecla::Lb: andarFileira(-5); return true;
+    case Tecla::Rb: andarFileira(5); return true;
+    case Tecla::A: if (!all.empty()) abrirLista(fid); return true;
+    case Tecla::Start: startConsoles(); return true;
+    case Tecla::Select: openSystem(); return true;
+    case Tecla::B: case Tecla::X: case Tecla::Y: return true;   // nada na fileira
+    default: return false;
+    }
+}
+
+// Nas listas, com a Tela inicial em Consoles. true = tratou (com "Todos os jogos", tudo como antes).
+static bool listaInput(Tecla t) {
+    if (!inicioConsoles()) return false;
+    switch (t) {
+    case Tecla::B: if (details) details = false; else voltarFileira(); return true;
+    case Tecla::Lb: listaVizinha(-1); return true;
+    case Tecla::Rb: listaVizinha(1); return true;
+    case Tecla::Start: startConsoles(); return true;
+    default: return false;
+    }
+}
+
+// Algum painel ou tela por cima do menu (ai o direcional para de andar sozinho)
+static bool algoPorCima() {
+    return sysOpen || !textTitle.empty() || instStage || netStage || btStage || updStage || navModo || gratisOn || centralOn ||
+           hdStage || ctlStep >= 0 || profStage || tkOn;
 }
 
 static volatile sig_atomic_t quit = 0;
@@ -4385,10 +4711,25 @@ int main() {
             if (const unsigned char *r = gs(0x1F01)) glName = (const char *)r;   // GL_RENDERER
     }
     if (prefs["desempenho"].empty()) aplicarDesempenho(medirDesempenho());   // primeiro uso: ajusta ao PC
+    fprintf(stderr, "scrapcade: desempenho %d\n", desempenhoIdx());   // a bateria le (no PC leve a miniatura nao gira)
     mkdirs(ROMS);
     setGames(scanGames());
-    for (size_t i = 0; i < view.size(); i++)   // voltando de um jogo: fica nele
-        if (view[i].key() == prefs["ultimo"]) { target = int(i); pos = float(target); break; }
+    {   // voltando de um jogo: a lista de onde ele saiu, no mesmo jogo; ligando ou trocando o motor: a Tela inicial
+        std::ifstream li("/tmp/tos-lista");
+        bool existia = li.is_open();
+        std::string lista;
+        if (existia) std::getline(li, lista);
+        li.close();
+        remove("/tmp/tos-lista");
+        Fileira::Abertura ab = Fileira::aoAbrir(inicioConsoles(), existia, lista, filters);
+        if (ab.fileira || !inicioConsoles()) {
+            aplicarTelaInicial();
+        } else {
+            filter = ab.lista;
+            applyFilter();
+            ficarNoUltimo();
+        }
+    }
     loadPerfis();
     {
         std::ifstream pa("/tmp/tos-perfil");
@@ -4509,9 +4850,11 @@ int main() {
                          (kc == SDLK_ESCAPE || kc == SDLK_BACKSPACE) ? B_B : kc == SDLK_TAB ? B_SELECT :
                          kc == SDLK_x ? B_X : kc == SDLK_DELETE ? B_Y : B_OTHER;
                 if (panelInput(pb)) break;
+                Tecla tf = teclaDoTeclado(kc);
+                if (naFileira ? fileiraInput(tf) : listaInput(tf)) break;
                 switch (kc) {
-                case SDLK_LEFT: move(-1); break;
-                case SDLK_RIGHT: move(1); break;
+                case SDLK_LEFT: andar(-1); break;
+                case SDLK_RIGHT: andar(1); break;
                 case SDLK_RETURN: case SDLK_SPACE: play(); break;
                 case SDLK_f: case SDLK_x: toggleFav(); break;   // X como no controle
                 case SDLK_d: details = !details; break;
@@ -4531,9 +4874,11 @@ int main() {
                          cb == SDL_CONTROLLER_BUTTON_BACK ? B_SELECT : cb == SDL_CONTROLLER_BUTTON_X ? B_X :
                          cb == SDL_CONTROLLER_BUTTON_START ? B_START : cb == SDL_CONTROLLER_BUTTON_Y ? B_Y : B_OTHER;
                 if (panelInput(pb)) break;
+                Tecla tf = teclaDoControle(cb);
+                if (naFileira ? fileiraInput(tf) : listaInput(tf)) break;
                 switch (cb) {
-                case SDL_CONTROLLER_BUTTON_DPAD_LEFT: move(-1); holdDir = Uint32(-1); holdNext = SDL_GetTicks() + 380; break;
-                case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: move(1); holdDir = 1; holdNext = SDL_GetTicks() + 380; break;
+                case SDL_CONTROLLER_BUTTON_DPAD_LEFT: andar(-1); holdDir = Uint32(-1); holdNext = SDL_GetTicks() + 380; break;
+                case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: andar(1); holdDir = 1; holdNext = SDL_GetTicks() + 380; break;
                 case SDL_CONTROLLER_BUTTON_A: play(); break;
                 case SDL_CONTROLLER_BUTTON_X: if (details && current()) trocarNucleo(current()); else toggleFav(); break;
                 case SDL_CONTROLLER_BUTTON_Y: details = !details; break;
@@ -4562,7 +4907,7 @@ int main() {
                     int d = e.caxis.value < -20000 ? -1 : (e.caxis.value > 20000 ? 1 : 0);
                     if (d != axisDir) {
                         axisDir = d;
-                        if (d) { move(d); holdDir = Uint32(d); holdNext = SDL_GetTicks() + 380; }
+                        if (d) { andar(d); holdDir = Uint32(d); holdNext = SDL_GetTicks() + 380; }
                         else holdDir = 0;
                     }
                 }
@@ -4646,8 +4991,8 @@ int main() {
             }
         }
         // segurando o direcional: anda sozinho
-        if (holdDir && (sysOpen || !textTitle.empty() || instStage || netStage || btStage || updStage || navModo || gratisOn || centralOn || hdStage || ctlStep >= 0 || profStage || tkOn)) holdDir = 0;
-        if (holdDir && now >= holdNext) { move(int(holdDir)); holdNext = now + 90; any = true; }
+        if (holdDir && algoPorCima()) holdDir = 0;
+        if (holdDir && now >= holdNext) { andar(int(holdDir)); holdNext = now + 90; any = true; }
         // jogos novos na pasta: procura de novo a cada 5 s
         if (now - lastScan > 5000) {
             lastScan = now;
@@ -4671,7 +5016,7 @@ int main() {
         else if (pmFim == 2) { pmFim = 0; pmStage = 2; any = true; }
         if (ctlStep >= 0 || netStage == 2 || tkOn || profStage) any = true;
         if (barsDue) lastBars = now;
-        if (any || animating || backdropFading || toastOn || mnow != minute || barsDue) {
+        if (any || animating || (naFileira && fAnimando) || backdropFading || toastOn || mnow != minute || barsDue) {
             minute = mnow;
             render();
         } else {

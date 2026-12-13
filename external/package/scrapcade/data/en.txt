@@ -521,3 +521,19 @@ os jogos de PS2 não abrem	PS2 games don't open
 qualquer BIOS do seu PS2	any BIOS from your PS2
 EUA e Europa	USA and Europe
 Japão (Rev H)	Japan (Rev H)
+Tela inicial	Home screen
+Consoles: o menu abre na fileira de consoles, e o A mostra os jogos de cada um. Todos os jogos: abre direto no carrossel com tudo, como até a v0.22.	Consoles: the menu opens on the row of consoles, and A shows each one's games. All games: opens straight on the carousel with everything, like up to v0.22.
+ver jogos	see games
+pular	skip
+continuar	continue
+outro console	other console
+nenhum jogo ainda	no games yet
+1 jogo	1 game
+jogos	games
+Na fileira de consoles:	On the console row:
+   Direcional ou analógico: escolher        A: ver os jogos	   D-pad or stick: choose        A: see the games
+   LB / RB: pular 5        Start: continuar jogando	   LB / RB: skip 5        Start: continue playing
+Nos jogos:	In the games:
+   B: voltar para a fileira        LB / RB: outro console	   B: back to the row        LB / RB: other console
+No teclado: setas, Enter (A), Esc (B), F (favorito), D (detalhes),	On the keyboard: arrows, Enter (A), Esc (B), F (favorite), D (details),
+Q / E (LB / RB), C (Start), Tab (Sistema).	Q / E (LB / RB), C (Start), Tab (System).
