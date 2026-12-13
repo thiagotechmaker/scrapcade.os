@@ -16,6 +16,8 @@ if grep -q "tos.seguro=1" /proc/cmdline; then
 fi
 # fuso escolhido no painel (Brasilia de fabrica, pelo /etc/localtime)
 [ -s /userdata/system/configs/fuso ] && export TZ="$(cat /userdata/system/configs/fuso)"
+# bateria (QEMU com -smbios type=1,serial=scrapcade-parado): congela o giro das miniaturas para as fotos
+grep -qsx scrapcade-parado /sys/class/dmi/id/product_serial && export SCRAPCADE_PARADO=1
 DAEMON=/usr/bin/scrapcade
 PIDFILE=/var/run/scrapcade.pid
 LOG=/userdata/system/logs/scrapcade.log
