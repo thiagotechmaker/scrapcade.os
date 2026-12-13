@@ -6,6 +6,11 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+### Adicionado
+- Fileira de consoles na tela inicial (no PC): cada console com jogos aparece como uma miniatura 3D, que gira devagar e se reflete no chão, e o A mostra os jogos dele. Os consoles mais conhecidos têm a forma do próprio aparelho; os outros usam a forma da família (console de cartucho ou de disco, portátil, computador), na cor de cada um. Todos os jogos, Continuar jogando, Favoritos, Mais jogados e as coleções também estão na fileira, com miniatura própria. Ao ligar, ela já começa no console do último jogo. Com o desempenho em leve, ou num PC sem aceleração de vídeo, as miniaturas ficam paradas.
+- Opção *Aparência > Tela inicial*: Consoles (a fileira, o padrão) ou Todos os jogos (o carrossel com tudo, como até a v0.22). Cada perfil guarda a sua.
+- Botões da fileira e das listas: na fileira, LB/RB pula 5 e Start abre Continuar jogando; nos jogos de um console, B volta para a fileira e LB/RB passa para o console vizinho. Ao sair de um jogo, o menu volta para a lista de onde ele foi aberto.
+
 ### Removido
 - O modo desktop saiu, com os programas dele: navegador, gerenciador de arquivos, editor de texto, planilha, leitor de PDF e de imagens e player de vídeo. Tudo o que o menu faz continua: os arquivos no painel, a página do celular, a pasta na rede e os downloads. Com isso o `.iso` ficou 125 MB menor na versão de 64 bits (de 857 para 732 MB) e 83 MB menor na de 32 bits (de 581 para 498 MB).
 - Os arquivos que estavam na pasta `system/desktop` da SCRAP-DADOS continuam lá; nada foi apagado.

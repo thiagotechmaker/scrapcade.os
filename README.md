@@ -21,7 +21,7 @@
 
 Jogos, BIOS e ROMs não acompanham o sistema: mande os seus pelo navegador do celular, pela rede do Windows ou por um pen drive.
 
-![Carrossel](docs/capturas/5_menu_carrossel.png)
+<p align="center"><img src="docs/capturas/4_fileira_consoles.png" width="49%" alt="Fileira de consoles"> <img src="docs/capturas/5_menu_carrossel.png" width="49%" alt="Carrossel de capas"></p>
 
 <details><summary>Ver mais capturas</summary>
 
@@ -40,7 +40,7 @@ Os jogos das capturas foram liberados de graça pelos autores: de fãs, com lice
 - **Consoles:** NES, Super Nintendo, Nintendo 64, Game Boy (Color, Advance), Nintendo DS, Virtual Boy; SG-1000, Mega Drive, Master System, Game Gear, Sega CD, 32X, Saturn, Dreamcast; PlayStation, PSP; PC Engine (e CD); Atari 2600, 5200, 7800, Lynx e Jaguar; ColecoVision, Intellivision, Odyssey², Vectrex, 3DO; Neo Geo, Neo Geo CD, Neo Geo Pocket, WonderSwan; fliperama (FBNeo e MAME 2003-Plus).
 - **Computadores e jogos de PC:** MSX, Commodore 64, Amiga, Atari ST, PC antigo (DOS), Doom, Quake, Cave Story, Half-Life (com a sua cópia da Steam), aventuras do ScummVM, jogos do RPG Maker (EasyRPG) e os ports do PortMaster.
 - **Só na versão de 64 bits:** Dreamcast, Saturn, PSP, Nintendo DS, PlayStation 2, PlayStation 3, Xbox, GameCube, Wii e 3DS.
-- **Menu:** carrossel de capas com filtros, "Continuar jogando" com a foto de onde parou, favoritos, coleções, perfis com avatar, 8 temas ou uma imagem sua, sons, proteção de tela com as cenas dos jogos, em português ou inglês.
+- **Menu:** fileira de consoles em 3D na tela inicial (A mostra os jogos de cada um, B volta, LB/RB passa para o vizinho) ou, se preferir, o carrossel de capas com tudo; "Continuar jogando" com a foto de onde parou, favoritos, coleções, perfis com avatar, 8 temas ou uma imagem sua, sons, proteção de tela com as cenas dos jogos, em português ou inglês.
 - **Jogando:** voltar de onde parou, pacote completo de filtros (um por console), molduras, proporção, run-ahead, FPS na tela, emulador de cada console, jogar online, conquistas (RetroAchievements). Select + Start sai; Select + X abre o menu do emulador; Select + Y tira print.
 - **Jogos:** jogos grátis que os autores liberaram, trazer do pen drive (o pen drive arrumado por console vai direto para a pasta certa), central de downloads com o progresso de cada um, gerenciador de arquivos, BIOS dos consoles, cópia dos saves.
 - **Sistema:** Wi-Fi, Bluetooth, pasta na rede do Windows, SSH, saves sincronizados (Syncthing), botão de energia com menu, fuso horário, desempenho ajustado ao PC, atualização A/B (se a nova não ligar, volta para a anterior), instalar no HD ou ao lado do Windows, página do celular em português ou inglês.
