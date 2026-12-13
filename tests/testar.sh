@@ -16,6 +16,27 @@ rotulos() {   # nomes das particoes de um disco (sem precisar de root)
 k() { for c in "$@"; do echo "sendkey $c"; sleep 0.5; done; }
 shot() { echo "screendump $TOS/teste/z_$1.ppm"; }
 acorda() { for i in $(seq 24); do echo "sendkey up"; sleep 0.3; done; }   # para a contagem do menu de boot assim que ele aparece (o do UEFI espera so 1 s: um toque a cada 0,3 s nao deixa passar)
+# BIOS antigo (SeaBIOS): espera o menu de boot estar na tela antes de apertar qualquer tecla (no maximo 60 s).
+# Tecla apertada enquanto a SeaBIOS prepara o teclado enche o buffer dele: ela desiste do teclado ("Timeout at
+# i8042_flush" no registro) e o menu nao responde mais, liga sozinho (o Linux depois liga o teclado por conta propria).
+# Com a maquina lenta (a primeira da bateria) as 4 primeiras teclas ja chegavam antes disso, e o primeiro teste caia
+# (12/12/2026). Menu do SYSLINUX: 640x480 com o fundo inteiro claro; do GRUB em texto: 720x400 com a caixa do menu.
+espera_menu() {
+  for i in $(seq 120); do
+    rm -f $TOS/teste/espera.ppm; echo "screendump $TOS/teste/espera.ppm"; sleep 0.5
+    /usr/bin/python3 - $TOS/teste/espera.ppm > /dev/null 2>&1 <<'P' && break
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+px = list(im.resize((80, 60)).getdata())
+claro = sum(1 for p in px if max(p) > 30) / len(px)
+sys.exit(0 if (im.size == (640, 480) and claro > 0.5) or (im.size == (720, 400) and 0.1 < claro < 0.6) else 1)
+P
+  done
+  rm -f $TOS/teste/espera.ppm
+  k up up   # para a contagem
+}
+seabios() { echo "-chardev file,id=seabios,path=$TOS/teste/$1-seabios.log -device isa-debugcon,iobase=0x402,chardev=seabios"; }   # registro da BIOS
 senha() { sleep 2; }   # o boot nao pede mais senha: ela e criada no painel, ao ligar o SSH
 Q="qemu-system-x86_64 -accel kvm -accel tcg -m 2048 -smp 4 -vga std -display none -monitor stdio"
 EFI="-bios /usr/share/ovmf/OVMF.fd"
@@ -43,8 +64,8 @@ if [ "$PARTE" != extras ]; then
 
 # ---------------------------------------------------------------- menu de boot e teste de memoria
 D=teste/t-bios.img; cp $I/disk.img $D; truncate -s 3G $D
-( acorda; k down; sleep 1; k down down down; sleep 1; shot boot_bios_memsel; k ret; sleep 25; shot boot_bios_memtest; echo quit ) | timeout 90 $Q -drive file=$D,format=raw > teste/q1.log 2>&1
-( acorda; k down; k ret; sleep 9; shot boot_logo_kernel; sleep 36; senha; sleep 70; shot boot_bios_compat; echo quit ) | timeout 200 $Q -drive file=$D,format=raw > teste/q2.log 2>&1
+( espera_menu; k down; sleep 1; k down down down; sleep 1; shot boot_bios_memsel; k ret; sleep 25; shot boot_bios_memtest; echo quit ) | timeout 120 $Q $(seabios q1) -drive file=$D,format=raw > teste/q1.log 2>&1
+( espera_menu; k down; k ret; sleep 9; shot boot_logo_kernel; sleep 36; senha; sleep 70; shot boot_bios_compat; echo quit ) | timeout 230 $Q $(seabios q2) -drive file=$D,format=raw > teste/q2.log 2>&1
 cp $I/disk.img $D; truncate -s 3G $D
 ( acorda; shot boot_uefi_menu; k down; sleep 1; k down; sleep 1; k down; sleep 1; shot boot_uefi_memsel; k ret; sleep 25; shot boot_uefi_memtest; echo quit ) | timeout 90 $Q $EFI -drive file=$D,format=raw,if=virtio > teste/q3.log 2>&1
 # .iso gravado direto: arruma no 1o boot; no 2o boot (BIOS, GRUB) o teste de memoria
@@ -56,7 +77,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
 done
 log "iso arrumado: $(sfdisk -l $D 2>/dev/null | grep -c "^$D")"
 log "iso particoes: $(rotulos $D)"
-( acorda; shot boot_grubbios_menu; k down; sleep 2; shot boot_grubbios_d1; k down down; sleep 2; shot boot_grubbios_d3; k ret; sleep 25; shot boot_grubbios_memtest; echo quit ) | timeout 90 $Q -drive file=$D,format=raw > teste/q5.log 2>&1
+( espera_menu; shot boot_grubbios_menu; k down; sleep 2; shot boot_grubbios_d1; k down down; sleep 2; shot boot_grubbios_d3; k ret; sleep 25; shot boot_grubbios_memtest; echo quit ) | timeout 120 $Q $(seabios q5) -drive file=$D,format=raw > teste/q5.log 2>&1
 ( sleep 8; shot boot_logo_grubbios; echo quit ) | timeout 40 $Q -drive file=$D,format=raw > teste/q5b.log 2>&1   # com KVM o boot e mais rapido
 
 # ---------------------------------------------------------------- ScrapCade e painel Sistema
@@ -77,10 +98,16 @@ W=http://127.0.0.1:18080
   printf 'FILE "Teste SegaCD.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n' > "teste/Teste SegaCD.cue"
   up "teste/Teste SegaCD.bin" "envio/$(enc "Teste SegaCD.bin")" >/dev/null; up "teste/Teste SegaCD.cue" "envio/$(enc "Teste SegaCD.cue")" >/dev/null
   sleep 40
-  ok=""; for p in mastersystem/"Teste Master.sms" pcengine/"Teste Engine.pce" atari2600/"Teste Atari.a26" msx/"Teste MSX.mx2" \
-                  c64/"Teste C64.d64" amiga/"Teste Amiga.adf" atarist/"Teste ST.st" sg1000/"Teste SG.sg" \
-                  colecovision/"Teste Coleco.col" segacd/"Teste SegaCD.cue"; do
-    curl -s -m 10 "$W/fs/lista?p=$(enc "roms/${p%%/*}")" | grep -qF "${p#*/}" && ok="$ok ${p%%/*}"; done
+  # o organizador espera cada arquivo ficar 10 s parado e divide a vez com o download das capas: com a internet lenta
+  # os ultimos chegaram a levar quase 1 min (13/12/2026). Depois dos 40 s, confere de 5 em 5 s, ate mais 80 s.
+  for t in $(seq 17); do
+    ok=""; for p in mastersystem/"Teste Master.sms" pcengine/"Teste Engine.pce" atari2600/"Teste Atari.a26" msx/"Teste MSX.mx2" \
+                    c64/"Teste C64.d64" amiga/"Teste Amiga.adf" atarist/"Teste ST.st" sg1000/"Teste SG.sg" \
+                    colecovision/"Teste Coleco.col" segacd/"Teste SegaCD.cue"; do
+      curl -s -m 10 "$W/fs/lista?p=$(enc "roms/${p%%/*}")" | grep -qF "${p#*/}" && ok="$ok ${p%%/*}"; done
+    [ $(echo $ok | wc -w) -eq 10 ] && break
+    sleep 5
+  done
   log "consoles novos:$ok"
   for f in nes/"Aventura de Teste" snes/"Corrida de Teste (U) [!]" n64/"Jogo de Teste 64" gb/"Quebra-Cabeça de Teste" psx/"Disco de Teste"; do
     s=${f%%/*}; b=$(basename "$f"); x=$(ls "$RO/$s" | grep -F "$b." | head -1)
