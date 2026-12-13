@@ -1,5 +1,18 @@
 config BR2_PACKAGE_RPCS3_BIN
 	bool "rpcs3-bin"
 	depends on BR2_x86_64
+	depends on BR2_PACKAGE_XORG7
+	# bibliotecas que a AppImage pede de fora (readelf), alem das que o menu ja garante
+	# (alsa-lib, freetype, libdrm, mesa3d e zlib); antes vinham de carona de outros pacotes
+	select BR2_PACKAGE_E2FSPROGS
+	select BR2_PACKAGE_FONTCONFIG
+	select BR2_PACKAGE_GMP
+	select BR2_PACKAGE_LIBGPG_ERROR
+	select BR2_PACKAGE_LIBXCB
+	select BR2_PACKAGE_VULKAN_LOADER
+	select BR2_PACKAGE_WAYLAND
+	select BR2_PACKAGE_XLIB_LIBICE
+	select BR2_PACKAGE_XLIB_LIBSM
+	select BR2_PACKAGE_XLIB_LIBX11
 	help
 	  RPCS3: emulador do PlayStation 3 (AppImage oficial, aberta na imagem).
