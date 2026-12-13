@@ -162,7 +162,6 @@ Pareia controles sem fio (PS4, PS5, Switch, Xbox) e fones. Coloque o controle em
 Ligada: a pasta dos jogos aparece na rede do Windows (\\ e o endereço IP). Dá para copiar jogos e saves direto pelo Explorador de Arquivos.	On: the games folder shows up on the Windows network (\\ and the IP address). You can copy games and saves straight from File Explorer.
 Acesso pelo terminal de outro computador, para manutenção. Deixe desligado se não usa: é mais seguro.	Access from another computer's terminal, for maintenance. Leave it off if you don't use it: it's safer.
 Ensina ao ScrapCade os botões de um controle que ele não conhece (os genéricos). Aperte cada botão que aparecer na tela.	Teaches ScrapCade the buttons of a controller it doesn't know (generic ones). Press each button shown on screen.
-Abre uma área de trabalho com gerenciador de arquivos, navegador e editor de texto. Para sair, feche a sessão e o ScrapCade volta.	Opens a desktop with a file manager, browser and text editor. To leave, log out and ScrapCade comes back.
 Mostra os atalhos que valem em todo jogo: Select + Start sai, Select + X abre o menu do emulador, salvar e carregar.	Shows the shortcuts that work in every game: Select + Start quits, Select + X opens the emulator menu, save and load.
 Confere as BIOS de cada console (PS1, PS2, Saturn, DS...). Verde: certa. Vermelho: falta ou é o arquivo errado.	Checks each console's BIOS (PS1, PS2, Saturn, DS...). Green: correct. Red: missing or the wrong file.
 Procura a versão nova do ScrapCade na internet, baixa e confere. Jogos e saves não são mexidos, e se a nova não ligar ele volta sozinho para a anterior.	Looks for the new version of ScrapCade on the internet, downloads and checks it. Games and saves are not touched, and if the new one doesn't boot it goes back to the previous one by itself.
@@ -338,7 +337,6 @@ Pode tirar o pen drive.	You can remove the USB stick.
 Nenhum pen drive em uso.	No USB stick in use.
 (o mais rápido possível)	(as fast as possible)
 Nenhum controle ligado: ligue um controle USB ou pareie pelo Bluetooth.	No controller connected: plug in a USB controller or pair one over Bluetooth.
-O modo desktop entra numa próxima versão do ScrapCade	Desktop mode comes in a future version of ScrapCade
 . Abra a pasta de destino e aperte X para colar.	. Open the destination folder and press X to paste.
 Nova pasta	New folder
 Não há nada na memória: use Y > Copiar ou Mover.	Nothing in memory: use Y > Copy or Move.
@@ -470,7 +468,6 @@ Atenção: o disco escolhido é apagado (ou use o espaço livre ao lado do Windo
 Escolhe o idioma do menu e do painel. Os nomes das pastas (Jogos novos, bios, roms) ficam iguais.	Chooses the language of the menu and panel. Folder names (Jogos novos, bios, roms) stay the same.
 (cima/baixo)	(up/down)
 Acesso remoto (SSH):	Remote access (SSH):
-Modo desktop	Desktop mode
 mudar	change
 apagar	delete
 Apagar	Delete

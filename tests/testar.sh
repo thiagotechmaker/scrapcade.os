@@ -125,19 +125,18 @@ W=http://127.0.0.1:18080
   opt 24; k right; sleep 2; shot p_anim; k left; fecha
   opt 25; k right; sleep 3; shot p_capas_off; k left; sleep 2; fecha
   opt 26; k right; sleep 2; shot p_fundo_off; k left; fecha
-  opt 47; sleep 1; shot p_motor; fecha
+  opt 46; sleep 1; shot p_motor; fecha
   opt 37; k ret; sleep 8; shot p_rede; fecha
   opt 30; k ret; sleep 12; shot p_bluetooth; fecha
   opt 38; k right; sleep 6; log "samba desligado: $(porta 18445)"; shot p_samba_off; k right; sleep 6; log "samba religado: $(porta 18445)"; fecha
   opt 39; k right; sleep 3; k t e s t e 1 2 3 ret; sleep 2; k t e s t e 1 2 3 ret; sleep 6; log "ssh ligado: $(porta 18022)"; shot p_ssh_on; k right; sleep 6; log "ssh desligado de novo: $(porta 18022)"; fecha
   opt 28; k ret; sleep 3; shot p_controle; fecha
-  opt 49; k ret; sleep 3; shot p_comojogar; fecha
+  opt 48; k ret; sleep 3; shot p_comojogar; fecha
   opt 10; k ret; sleep 4; shot p_bios; fecha
   opt 43; k ret; sleep 20; shot p_atualizar; fecha
   opt 45; k ret; sleep 4; shot p_instalar; fecha
   opt 42; k right; sleep 3; shot p_ingles; k left; sleep 2; fecha
-  opt 50; k ret; sleep 4; shot p_info; fecha
-  opt 46; k ret; sleep 40; shot p_desktop
+  opt 49; k ret; sleep 4; shot p_info; fecha
   echo quit
 ) | timeout 1200 $Q $EFI -drive file=$D,format=raw,if=virtio \
     -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18445-:445,hostfwd=tcp:127.0.0.1:18022-:22 \

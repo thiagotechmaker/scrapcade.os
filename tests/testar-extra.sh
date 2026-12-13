@@ -182,7 +182,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
     opt 13; sleep 1; shot x_painel_jogando; k right right; sleep 1; shot x_painel_filtro_tv; fecha
     opt 6; k right; sleep 2; shot x_painel_ordenar; k left; sleep 1; fecha
     opt 35; k right; sleep 2; fecha; sleep 2; shot x_relogio_12h
-    opt 51; k ret; sleep 2; shot x_padrao_confirma; k esc; sleep 1; fecha
+    opt 50; k ret; sleep 2; shot x_padrao_confirma; k esc; sleep 1; fecha
     echo system_powerdown; sleep 5; shot x_menu_energia; k esc; sleep 2   # botao de energia: menu
     echo quit ) | timeout 400 $Q $EFI -drive file=$D,format=raw,if=virtio > teste/q15.log 2>&1
   [ -f teste/z_x_padrao_confirma.ppm ] && break

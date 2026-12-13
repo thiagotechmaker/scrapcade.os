@@ -1235,7 +1235,7 @@ static void drawDetails() {
 
 // ------------------------------------------------------------------ painel Sistema (Select), como o Home.buildOptions
 
-enum { OPT_PERFIL, OPT_JOGOS, OPT_ARQUIVOS, OPT_ENERGIA, OPT_THEME, OPT_FONTE, OPT_ANIM, OPT_COVERS, OPT_BG, OPT_ENGINE, OPT_VOLUME, OPT_REDE, OPT_BLUETOOTH, OPT_SAMBA, OPT_SSH, OPT_CONTROLE, OPT_DESKTOP, OPT_HELP, OPT_BIOS, OPT_ATUALIZAR, OPT_INSTALL, OPT_INFO, OPT_GRATIS, OPT_BACKUP, OPT_EJETAR, OPT_AUTOUPD, OPT_REBOOT, OPT_OFF,
+enum { OPT_PERFIL, OPT_JOGOS, OPT_ARQUIVOS, OPT_ENERGIA, OPT_THEME, OPT_FONTE, OPT_ANIM, OPT_COVERS, OPT_BG, OPT_ENGINE, OPT_VOLUME, OPT_REDE, OPT_BLUETOOTH, OPT_SAMBA, OPT_SSH, OPT_CONTROLE, OPT_HELP, OPT_BIOS, OPT_ATUALIZAR, OPT_INSTALL, OPT_INFO, OPT_GRATIS, OPT_BACKUP, OPT_EJETAR, OPT_AUTOUPD, OPT_REBOOT, OPT_OFF,
        OPT_ORDENAR, OPT_VAZIOS, OPT_CAPAS, OPT_LIMPAR, OPT_RESUME, OPT_FILTRO, OPT_PROPORCAO, OPT_RUNAHEAD, OPT_FPS, OPT_NUCLEO, OPT_RELOGIO, OPT_ENVIAR, OPT_PADRAO, OPT_PROTECAO, OPT_DESLIGAR, OPT_MUSICA, OPT_SONS, OPT_SUSPENDER, OPT_SHADER_SIS, OPT_MOLDURA, OPT_ONLINE, OPT_FUSO, OPT_CONQUISTAS, OPT_SYNC, OPT_DESEMPENHO, OPT_IDIOMA, OPT_CENTRAL, OPT_COUNT };
 static bool sysOpen = false;
 
@@ -1249,7 +1249,7 @@ static const std::vector<Secao> SECOES = {
     {"CONTROLE E SOM", {OPT_CONTROLE, OPT_VOLUME, OPT_BLUETOOTH, OPT_MUSICA, OPT_SONS}},
     {"TELA E ENERGIA", {OPT_ENERGIA, OPT_DESLIGAR, OPT_RELOGIO, OPT_FUSO}},
     {"REDE", {OPT_REDE, OPT_SAMBA, OPT_SSH, OPT_ENVIAR, OPT_SYNC}},
-    {"SISTEMA", {OPT_IDIOMA, OPT_ATUALIZAR, OPT_AUTOUPD, OPT_INSTALL, OPT_DESKTOP, OPT_ENGINE, OPT_DESEMPENHO, OPT_HELP, OPT_INFO, OPT_PADRAO, OPT_SUSPENDER, OPT_REBOOT, OPT_OFF}},
+    {"SISTEMA", {OPT_IDIOMA, OPT_ATUALIZAR, OPT_AUTOUPD, OPT_INSTALL, OPT_ENGINE, OPT_DESEMPENHO, OPT_HELP, OPT_INFO, OPT_PADRAO, OPT_SUSPENDER, OPT_REBOOT, OPT_OFF}},
 };
 static std::vector<int> painelLinhas;   // -(secao + 1) = titulo da secao; >= 0 = opcao
 static std::vector<int> painelOpts;     // so as opcoes, na ordem da tela
@@ -1280,7 +1280,6 @@ static bool restartMenu = false;
 static std::string perfilNome();
 static void abrirPerfis();
 static int volume = -2;   // -2 ainda nao leu, -1 sem placa de som, 0..100
-static const std::string DESKTOP = "/usr/bin/tos-desktop";
 static std::string textTitle;                 // painel de texto (Como jogar, Informacoes)
 static std::vector<std::string> textLines;
 static int cpuPct = 0, memPct = 0, diskPct = 0;
@@ -1411,7 +1410,6 @@ static std::string optLabel(int i) {
     case OPT_SAMBA: return std::string("Pasta na rede do Windows:   ‹ ") + (servico("samba", "on") ? "Ligada" : "Desligada") + " ›";
     case OPT_SSH: return std::string("Acesso remoto (SSH):   ‹ ") + (servico("ssh", "off") ? "Ligado" : "Desligado") + " ›";
     case OPT_CONTROLE: return "Configurar controle";
-    case OPT_DESKTOP: return "Modo desktop";
     case OPT_HELP: return "Como jogar (botões)";
     case OPT_BIOS: return "BIOS dos consoles";
     case OPT_ATUALIZAR: return "Atualizar o ScrapCade OS";
@@ -1529,7 +1527,6 @@ static const char *optAjuda(int o) {
     case OPT_SAMBA: return "Ligada: a pasta dos jogos aparece na rede do Windows (\\\\ e o endereço IP). Dá para copiar jogos e saves direto pelo Explorador de Arquivos.";
     case OPT_SSH: return "Acesso pelo terminal de outro computador, para manutenção. Deixe desligado se não usa: é mais seguro.";
     case OPT_CONTROLE: return "Ensina ao ScrapCade os botões de um controle que ele não conhece (os genéricos). Aperte cada botão que aparecer na tela.";
-    case OPT_DESKTOP: return "Abre uma área de trabalho com gerenciador de arquivos, navegador e editor de texto. Para sair, feche a sessão e o ScrapCade volta.";
     case OPT_HELP: return "Mostra os atalhos que valem em todo jogo: Select + Start sai (segurado 2 s fecha jogo travado), Select + X abre o menu do emulador, salvar e carregar.";
     case OPT_BIOS: return "Confere as BIOS de cada console (PS1, PS2, Saturn, DS...). Verde: certa. Vermelho: falta ou é o arquivo errado.";
     case OPT_ATUALIZAR: return "Procura a versão nova do ScrapCade na internet, baixa e confere. Jogos e saves não são mexidos, e se a nova não ligar ele volta sozinho para a anterior.";
@@ -3185,17 +3182,6 @@ static void optAction(int dir) {
         sysOpen = false;
         ctlStart(SDL_JoystickOpen(SDL_NumJoysticks() - 1));
         return;
-    case OPT_DESKTOP:
-        if (dir != 0) return;
-        // o desktop (Fluxbox, no estilo do antiX) chega como /usr/bin/tos-desktop; ao sair dele, volta o ScrapCade
-        if (isFile(DESKTOP)) {
-            prefs["voltar"] = "desktop";
-            savePrefs();
-            restartMenu = true;
-        } else {
-            toast("O modo desktop entra numa próxima versão do ScrapCade", 4000);
-        }
-        return;
     case OPT_HELP: if (dir == 0) { sysOpen = false; openHelp(); } return;
     case OPT_INSTALL: if (dir == 0) { sysOpen = false; openInstall(); } return;
     case OPT_ATUALIZAR: if (dir == 0) { sysOpen = false; abrirAtualizar(); } return;
@@ -4346,7 +4332,7 @@ int main() {
     signal(SIGUSR1, onBotaoEnergia);
 
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-    {   // voltando de um jogo ou do desktop: as preferencias sao as do perfil que estava jogando
+    {   // voltando de um jogo: as preferencias sao as do perfil que estava jogando
         std::ifstream pa("/tmp/tos-perfil");
         std::string l;
         if (std::getline(pa, l) && !l.empty()) {
@@ -4699,12 +4685,6 @@ int main() {
         if (!launchRom.empty()) {
             fprintf(stderr, "scrapcade: abrindo %s (%s)\n", launchRom.c_str(), launchSys.c_str());
             execl("/usr/bin/tos-jogar", "tos-jogar", launchSys.c_str(), launchRom.c_str(), launchCore.c_str(), (char *)nullptr);
-        }
-        if (prefs["voltar"] == "desktop") {
-            prefs.erase("voltar");
-            savePrefs();
-            fprintf(stderr, "scrapcade: abrindo o modo desktop\n");
-            execl(DESKTOP.c_str(), "tos-desktop", (char *)nullptr);   // o script reabre o ScrapCade ao sair
         }
         fprintf(stderr, "scrapcade: reabrindo com o motor %s\n", prefs["engine"].c_str());
         execl("/proc/self/exe", "scrapcade", (char *)nullptr);
