@@ -26,6 +26,8 @@ ESPERADO = [
     (r"ao lado do Windows: 5 particoes", "ao lado do Windows: 2 particoes novas, as 3 do Windows intactas"),
     (r"consoles novos: mastersystem pcengine atari2600 msx c64 amiga atarist sg1000 colecovision segacd",
      "consoles novos (v0.21 e v0.22) e CD de Sega CD: cada jogo na pasta certa"),
+    (r"ps3: X abriu, sem biblioteca faltando", "PS3: o tos-jogar abre o X e o RPCS3 sem o desktop"),
+    (r"xbox: X abriu, sem biblioteca faltando", "Xbox: o tos-jogar abre o X e o xemu sem o desktop"),
 ]
 
 
