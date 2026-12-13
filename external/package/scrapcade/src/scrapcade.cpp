@@ -13,6 +13,7 @@
 #include "gfx.h"
 #include "catalogo.h"
 #include "fileira.h"
+#include "miniaturas.h"
 #include "meta.h"
 #include "capas.h"
 #include "organizar.h"
@@ -42,6 +43,7 @@
 #include <unistd.h>
 #include <functional>
 #include <thread>
+#include <tuple>
 #include <atomic>
 #include <cmath>
 #include <SDL_mixer.h>
@@ -371,6 +373,7 @@ static SDL_Texture *background(uint32_t col) {
     auto it = backs.find(key);
     if (it != backs.end()) return it->second;
     SDL_Texture *t = SDL_CreateTexture(G.r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, G.W, G.H);
+    SDL_Texture *alvo = SDL_GetRenderTarget(G.r);   // o esmaecer pode estar desenhando numa textura
     SDL_SetRenderTarget(G.r, t);
     float W = float(G.W), H = float(G.H), d = G.u;
     SDL_Texture *fimg = fu ? image(temasUser[temaUser].fundo) : nullptr;
@@ -460,7 +463,7 @@ static SDL_Texture *background(uint32_t col) {
         G.radial(W / 2, H * 0.47f, W * 0.42f, W * 0.42f, alpha(lighten(col, 0.25f), 110));
         break;
     }
-    SDL_SetRenderTarget(G.r, nullptr);
+    SDL_SetRenderTarget(G.r, alvo);
     backs[key] = t;
     return t;
 }
@@ -514,6 +517,7 @@ static Card &card(const Game &g) {
     int bw = int(cw + 2 * m), bh = int(ch + 2 * m);
     SDL_Texture *t = SDL_CreateTexture(G.r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, bw, bh);
     SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+    SDL_Texture *alvo = SDL_GetRenderTarget(G.r);   // o esmaecer pode estar desenhando numa textura
     SDL_SetRenderTarget(G.r, t);
     SDL_SetRenderDrawColor(G.r, 0, 0, 0, 0);
     SDL_RenderClear(G.r);
@@ -582,7 +586,7 @@ static Card &card(const Game &g) {
     } else {
         drawCardTitle(g.title, ax, ay, ax + aW, ay + aH, cardText(s->color));
     }
-    SDL_SetRenderTarget(G.r, nullptr);
+    SDL_SetRenderTarget(G.r, alvo);
     cards[key] = t;
     cardInfo[key] = Card{t, top, side};
     return cardInfo[key];
@@ -955,7 +959,15 @@ static std::string fid = F_ALL;          // item escolhido (um dos filters)
 static float fpos = 0, fFrom = 0;        // posicao animada da fileira, como o pos do carrossel
 static int falvo = 0;                    // sem limite: o item e mod(falvo, filters.size()), como o target
 static bool fAnimando = false;
-static Uint32 fInicio = 0, fChegou = 0;  // comeco do deslize; quando o item chegou ao meio
+static Uint32 fInicio = 0;               // comeco do deslize
+static float fGiro = 0;                  // segundos de giro do item do meio desde que chegou (so contam girando)
+static Uint32 fGiroQuadro = 0;           // quadro em que o giro contou pela ultima vez
+static int fGiroIdx = 0;                 // no deslize: o item que saiu do meio, no angulo em que estava
+static float fGiroSai = 0;
+static const bool PARADO = getenv("SCRAPCADE_PARADO") != nullptr;   // bateria: miniaturas sem giro, para as fotos
+static bool algoPorCima();
+// A miniatura do meio gira sozinha? Nao no PC leve, na bateria, com painel por cima, protecao de tela ou menu de energia.
+static bool giraAgora() { return desempenhoIdx() > 0 && !PARADO && !algoPorCima() && !protecaoOn && !energiaMenu; }
 static unsigned geracaoListas = 0;       // muda a cada buildFilters: as contagens da fileira refazem
 static std::map<std::string, std::string> memoriaLista;   // por lista, o ultimo jogo escolhido nela (com o menu aberto)
 static bool inicioConsoles() { return prefs["inicio"] != "todos"; }   // painel: Tela inicial
@@ -966,6 +978,13 @@ static void aplicarTelaInicial();
 // Anda n itens na fileira, com o mesmo deslize do carrossel
 static void andarFileira(int n) {
     if (filters.size() < 2) return;
+    if (!fAnimando) {   // o item do meio sai no angulo em que estava, pelo caminho mais curto ate o angulo do lado
+        fGiroIdx = falvo;
+        float destino = n > 0 ? Fileira::YAW_LADO : -Fileira::YAW_LADO;
+        float ang = Fileira::YAW_DESCANSO + Fileira::GIRO * fGiro;
+        ang = destino + std::remainder(ang - destino, 6.2831853f);
+        fGiroSai = (ang - Fileira::YAW_DESCANSO) / Fileira::GIRO;
+    }
     fFrom = fpos;
     falvo += n;
     fInicio = lastMove = SDL_GetTicks();
@@ -1022,20 +1041,23 @@ static bool naLista(const Game &g, const std::string &id) {
     return true;
 }
 
-// Quantos jogos a lista id abre (embaixo do nome, na fileira). Refaz a conta so quando as listas mudam.
+// Quantos jogos a lista id abre (embaixo do nome, e o brilho dos consoles vazios na fileira).
+// Guardado por lista ate as listas mudarem.
 static int contarLista(const std::string &id) {
-    static std::string cid = "\x01";
-    static unsigned cger = 0;
-    static int cn = 0;
-    if (id != cid || cger != geracaoListas) {
-        cn = 0;
-        for (auto &g : all)
-            if (naLista(g, id)) cn++;
-        if (id == F_REC) cn = std::min(cn, MAX_CONTINUAR);
-        cid = id;
-        cger = geracaoListas;
+    static std::map<std::string, int> contas;
+    static unsigned ger = ~0u;
+    if (ger != geracaoListas) {
+        contas.clear();
+        ger = geracaoListas;
     }
-    return cn;
+    auto it = contas.find(id);
+    if (it != contas.end()) return it->second;
+    int n = 0;
+    for (auto &g : all)
+        if (naLista(g, id)) n++;
+    if (id == F_REC) n = std::min(n, MAX_CONTINUAR);
+    contas[id] = n;
+    return n;
 }
 
 static void applyFilter(int keepIndex = -1) {
@@ -1267,18 +1289,151 @@ static void drawEmpty() {
     }
 }
 
-// Fileira de consoles: o fundo na cor do item (no deslize, misturando os dois vizinhos) e as barras.
+// ---- miniaturas da fileira: texturas feitas pelo desenho do miniaturas.h
+
+// Malhas: montadas na primeira vez que o item aparece, por forma, cor e cor da borda do pedestal
+static const Mini::Malha &malhaDe(Forma f, uint32_t cor, uint32_t borda) {
+    static std::map<std::tuple<int, uint32_t, uint32_t>, Mini::Malha> malhas;
+    auto k = std::make_tuple(int(f), cor, borda);
+    auto it = malhas.find(k);
+    if (it == malhas.end()) it = malhas.emplace(k, Mini::cena(f, cor, borda)).first;
+    return it->second;
+}
+
+struct MiniTex {
+    SDL_Texture *t = nullptr;
+    int w = 0, h = 0;     // tamanho da imagem (nas texturas redesenhadas, o canto de cima a esquerda da textura)
+    unsigned uso = 0;     // cache: quando foi usada
+    std::string feito;    // texturas redesenhadas: o que esta desenhado nelas agora
+};
+static std::map<std::string, MiniTex> miniCache;   // itens parados: os dos lados e o do meio em descanso
+static MiniTex miniGiro, miniDeslize[2];           // o do meio girando e os dois que passam pelo meio no deslize
+static unsigned miniUso = 0;
+
+static void limparMiniaturas() {
+    for (auto &kv : miniCache) SDL_DestroyTexture(kv.second.t);
+    miniCache.clear();
+    for (MiniTex *m : {&miniGiro, &miniDeslize[0], &miniDeslize[1]}) {
+        if (m->t) SDL_DestroyTexture(m->t);
+        *m = MiniTex();
+    }
+}
+
+// O item numa imagem lado x lado (no tema 8 bits, a um quarto do lado e sem suavizar)
+static void desenharMini(const std::string &id, int lado, float yaw, bool sel, Mini::Imagem &img) {
+    uint32_t c = Fileira::cor(id);
+    bool pixel = theme == PIXEL;
+    int px = pixel ? std::max(1, lado / 4) : lado;
+    Mini::desenhar(malhaDe(Fileira::forma(id), c, sel ? accent(c) : c), yaw, px, px, (pixel || lado > 700) ? 1 : 2, img);
+}
+
+static SDL_Texture *texturaMini(int w, int h, int acesso) {
+    SDL_Texture *t = SDL_CreateTexture(G.r, SDL_PIXELFORMAT_ARGB8888, acesso, w, h);
+    if (t) {
+        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+        if (theme == PIXEL) SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest);
+    }
+    return t;
+}
+
+// Item parado, guardado: no maximo 24 texturas; passando disso, sai a usada ha mais tempo
+static const MiniTex &miniParada(const std::string &id, int lado, float yaw, bool sel) {
+    std::string k = id + "|" + std::to_string(lado) + "|" + std::to_string(std::lround(yaw * 100)) + "|" + (sel ? "s" : "n") +
+                    "|" + std::to_string(theme) + "|" + std::to_string(G.W) + "x" + std::to_string(G.H);
+    auto it = miniCache.find(k);
+    if (it == miniCache.end()) {
+        if (miniCache.size() >= 24) {
+            auto velha = miniCache.begin();
+            for (auto i = miniCache.begin(); i != miniCache.end(); ++i)
+                if (i->second.uso < velha->second.uso) velha = i;
+            SDL_DestroyTexture(velha->second.t);
+            miniCache.erase(velha);
+        }
+        static Mini::Imagem img;
+        desenharMini(id, lado, yaw, sel, img);
+        MiniTex m;
+        if (img.w > 0 && (m.t = texturaMini(img.w, img.h, SDL_TEXTUREACCESS_STATIC))) {
+            SDL_UpdateTexture(m.t, nullptr, img.px.data(), img.w * 4);
+            m.w = img.w;
+            m.h = img.h;
+        }
+        it = miniCache.emplace(k, m).first;
+    }
+    it->second.uso = ++miniUso;
+    return it->second;
+}
+
+// Item redesenhado (girando ou no deslize), numa textura propria do tamanho do item do meio
+static const MiniTex &miniRedesenhada(MiniTex &m, const std::string &id, int lado, float yaw, bool sel, int capacidade) {
+    std::string feito = id + "|" + std::to_string(lado) + "|" + std::to_string(std::lround(yaw * 1000)) + "|" + (sel ? "s" : "n");
+    if (m.t && feito == m.feito) return m;   // no mesmo angulo (giro parado): a textura ja tem o desenho
+    static Mini::Imagem img;
+    desenharMini(id, lado, yaw, sel, img);
+    int tw = 0, th = 0;
+    if (m.t) SDL_QueryTexture(m.t, nullptr, nullptr, &tw, &th);
+    if (img.w > tw || img.h > th) {
+        if (m.t) SDL_DestroyTexture(m.t);
+        int c = std::max({capacidade, img.w, img.h});
+        m.t = texturaMini(c, c, SDL_TEXTUREACCESS_STREAMING);
+    }
+    m.w = m.h = 0;
+    m.feito.clear();
+    if (m.t && img.w > 0) {
+        SDL_Rect r{0, 0, img.w, img.h};
+        SDL_UpdateTexture(m.t, &r, img.px.data(), img.w * 4);
+        m.w = img.w;
+        m.h = img.h;
+        m.feito = feito;
+    }
+    return m;
+}
+
+// Uma miniatura na tela: primeiro o reflexo (do fundo do pedestal para baixo, sumindo), depois a textura
+static void mostrarMini(const MiniTex &m, float cx, float topo, int lado, float brilho) {
+    if (!m.t || m.w <= 0) return;
+    int tw = 0, th = 0;
+    SDL_QueryTexture(m.t, nullptr, nullptr, &tw, &th);
+    float us = float(m.w) / tw, vs = float(m.h) / th, x0 = cx - lado / 2.0f;
+    brilho = std::min(1.0f, std::max(0.0f, brilho));
+    // reflexo de 38%: nos dos lados e nos vazios o brilho entra no alfa, como no reflexo das capas
+    float yb = topo + 0.85f * lado, yf = yb + 0.25f * lado;
+    SDL_SetTextureColorMod(m.t, 255, 255, 255);
+    quad(m.t, x0, x0 + lado, yb, yf, yb, yf, alpha(0xFFFFFF, int(std::lround(97 * brilho))), 0x00FFFFFF, 0, us, 0.85f * vs,
+         0.60f * vs);
+    Uint8 b = Uint8(std::lround(255 * brilho));
+    SDL_SetTextureColorMod(m.t, b, b, b);
+    SDL_Rect src{0, 0, m.w, m.h};
+    SDL_FRect dst{x0, topo, float(lado), float(lado)};
+    SDL_RenderCopyF(G.r, m.t, &src, &dst);
+}
+
+// Fileira de consoles: o fundo na cor do item (no deslize, misturando os dois vizinhos), as miniaturas e as barras.
 // Sem nenhum jogo, a explicacao de como mandar jogos fica no lugar das miniaturas.
 static void drawFileira() {
+    static int temaFeito = -1, userFeito = -2, wFeito = 0, hFeito = 0;   // outro tema ou outra tela: as texturas sao refeitas
+    if (theme != temaFeito || temaUser != userFeito || G.W != wFeito || G.H != hFeito) {
+        limparMiniaturas();
+        temaFeito = theme;
+        userFeito = temaUser;
+        wFeito = G.W;
+        hFeito = G.H;
+    }
     Uint32 now = SDL_GetTicks();
     if (fAnimando) {   // o mesmo deslize do carrossel
         float t = float(now - fInicio) / ANIM_MS;
-        if (t >= 1) { t = 1; fAnimando = false; fChegou = now; }
+        if (t >= 1) {
+            t = 1;
+            fAnimando = false;
+            fGiro = falvo == fGiroIdx ? fGiroSai : 0;   // voltou para o mesmo item: segue do angulo em que ele estava
+        }
         float e = 1 - (1 - t) * (1 - t) * (1 - t);
         fpos = fFrom + (falvo - fFrom) * e;
     } else {
         fpos = float(falvo);
     }
+    if (!fAnimando && giraAgora() && !all.empty()) fGiro += std::min<Uint32>(now - fGiroQuadro, 50) / 1000.0f;   // so conta girando
+    if (desempenhoIdx() == 0) fGiro = 0;   // PC leve: o do meio fica no angulo de descanso
+    fGiroQuadro = now;
     int n = int(filters.size());
     uint32_t c0 = Fileira::cor(fid), c1 = c0;
     float fr = 0;
@@ -1295,7 +1450,47 @@ static void drawFileira() {
         SDL_RenderCopy(G.r, b1, nullptr, nullptr);
         SDL_SetTextureAlphaMod(b1, 255);
     }
-    if (all.empty()) drawEmpty();
+    if (all.empty()) {
+        drawEmpty();
+    } else if (n > 0) {   // as miniaturas, de longe para perto, como as capas no carrossel
+        float S = std::floor(areaH() * 0.56f);
+        int cap = theme == PIXEL ? std::max(1, int(S) / 4) : int(S), deslize = 0;
+        int base = int(std::lround(fpos));
+        // Lugar do item: o do meio vai de coverY() - S/2 para baixo; os dos lados descem um pouco, como as capas
+        // (a conta do coverDrop()), e os pedestais ficam quase na mesma linha
+        auto lugar = [&](float off, int &lado, float &cx, float &topo) {
+            lado = int(std::lround(S * Fileira::escala(off)));
+            cx = G.W / 2.0f + Fileira::deslocX(off, S, float(G.W));
+            topo = coverY() - lado / 2.0f + S * (1 - Fileira::ESCALA_LADO) * 0.30f * std::min(std::fabs(off), 1.0f);
+        };
+        {   // brilho atras do pedestal do meio (uns 35%), sumindo conforme o item sai do meio
+            float off = base - fpos, a = std::fabs(off), cx, topo;
+            int lado;
+            lugar(off, lado, cx, topo);
+            if (a < 0.5f)
+                G.radial(cx, topo + 0.8f * lado, 0.6f * S, 0.6f * S,
+                         alpha(accent(Fileira::cor(filters[mod(base, n)])), int(std::lround(89 * (1 - a / 0.5f)))));
+        }
+        for (int s = SIDE; s >= 0; s--)
+            for (int sign = -1; sign <= 1; sign += 2) {
+                if (s == 0 && sign > 0) continue;
+                int k = s * sign;
+                if (k < -(n - 1) / 2 || k > n / 2) continue;   // poucos itens: sem item repetido
+                int i = base + k;
+                const std::string &id = filters[mod(i, n)];
+                float off = i - fpos, a = std::fabs(off), cx, topo;
+                int lado;
+                lugar(off, lado, cx, topo);
+                if (cx + lado / 2.0f < 0 || cx - lado / 2.0f > G.W) continue;
+                bool sel = a < 0.5f;   // o do meio: a borda do pedestal passa para o que chega na metade do deslize
+                float seg = fAnimando ? (i == fGiroIdx ? fGiroSai : 0) : (i == falvo ? fGiro : 0);
+                float yaw = Fileira::yaw(off, seg, true);
+                const MiniTex &m = (a >= 1 || (!fAnimando && seg == 0)) ? miniParada(id, lado, yaw, sel)
+                                   : fAnimando ? miniRedesenhada(miniDeslize[deslize++ & 1], id, lado, yaw, sel, cap)
+                                               : miniRedesenhada(miniGiro, id, lado, yaw, sel, cap);
+                mostrarMini(m, cx, topo, lado, Fileira::brilho(off) * (contarLista(id) > 0 ? 1 : Fileira::BRILHO_VAZIO));
+            }
+    }
     topBar(nullptr, &fid);
     titleBar(nullptr, &fid);
     hintBar();
@@ -4186,15 +4381,14 @@ static void drawPorCima() {
     drawEnergia();
     drawToast();
     drawProtecao();
-    SDL_RenderPresent(G.r);
 }
 
-static void render() {
+// A tela inteira, sem mostrar: o render() mostra, e o trocaDeTela() guarda numa textura
+static void desenharTela() {
     if (profStage) {   // tela de perfis no lugar do carrossel
         drawPerfis();
         drawTeclado();
         drawToast();
-        SDL_RenderPresent(G.r);
         return;
     }
     if (naFileira) {   // fileira de consoles no lugar do carrossel
@@ -4258,6 +4452,21 @@ static void render() {
     titleBar(g);
     hintBar();
     drawPorCima();
+}
+
+static SDL_Texture *telaAntes = nullptr;   // a tela de antes da troca entre a fileira e a lista
+static Uint32 trocaInicio = 0;
+static const Uint32 TROCA_MS = 250;
+static bool trocando() { return telaAntes && SDL_GetTicks() - trocaInicio < TROCA_MS; }
+
+static void render() {
+    desenharTela();
+    if (trocando()) {   // esmaecer: a tela de antes some por cima da nova
+        float t = float(SDL_GetTicks() - trocaInicio) / TROCA_MS;
+        SDL_SetTextureAlphaMod(telaAntes, Uint8(255 * (1 - t)));
+        SDL_RenderCopy(G.r, telaAntes, nullptr, nullptr);
+    }
+    SDL_RenderPresent(G.r);
 }
 
 // ------------------------------------------------------------------ acoes
@@ -4432,20 +4641,38 @@ static void posicionarLista(const std::string &id) {
     lastMove = SDL_GetTicks();
 }
 
-static void trocaDeTela() {}   // esmaecer entre a fileira e a lista (vem com o desenho das miniaturas)
+// Esmaecer de 250 ms entre a fileira e a lista: guarda a tela de agora, antes da troca, e o render() desenha
+// essa tela por cima da nova, sumindo
+static void trocaDeTela() {
+    int tw = 0, th = 0;
+    if (telaAntes) SDL_QueryTexture(telaAntes, nullptr, nullptr, &tw, &th);
+    if (!telaAntes || tw != G.W || th != G.H) {
+        if (telaAntes) SDL_DestroyTexture(telaAntes);
+        telaAntes = SDL_CreateTexture(G.r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, G.W, G.H);
+        if (!telaAntes) return;
+        SDL_SetTextureBlendMode(telaAntes, SDL_BLENDMODE_BLEND);
+    }
+    SDL_SetRenderTarget(G.r, telaAntes);
+    SDL_SetRenderDrawColor(G.r, 0, 0, 0, 255);
+    SDL_RenderClear(G.r);
+    desenharTela();
+    SDL_SetRenderTarget(G.r, nullptr);
+    trocaInicio = SDL_GetTicks();
+}
 
 // A na fileira: os jogos do item no carrossel
 static void abrirLista(const std::string &id) {
+    trocaDeTela();   // guarda a tela de antes
     filter = id;
     applyFilter();
     clearCards();
     posicionarLista(id);
     naFileira = false;
-    trocaDeTela();
 }
 
 // B nas listas: de volta para a fileira, no item da lista de agora
 static void voltarFileira() {
+    trocaDeTela();   // guarda a tela de antes
     lembrarLista();
     details = false;
     int i = std::max(Fileira::indice(filters, filter), 0);
@@ -4454,8 +4681,7 @@ static void voltarFileira() {
     fpos = fFrom = float(i);
     fAnimando = false;
     naFileira = true;
-    fChegou = SDL_GetTicks();
-    trocaDeTela();
+    fGiro = 0;
 }
 
 // LB/RB nas listas: a lista vizinha, na ordem do LB/RB, sem passar pela fileira
@@ -4493,7 +4719,7 @@ static void aplicarTelaInicial() {
         fpos = fFrom = float(i);
         fAnimando = false;
         naFileira = true;
-        fChegou = SDL_GetTicks();
+        fGiro = 0;
     } else {
         naFileira = false;
         filter = F_ALL;
@@ -4711,7 +4937,7 @@ int main() {
             if (const unsigned char *r = gs(0x1F01)) glName = (const char *)r;   // GL_RENDERER
     }
     if (prefs["desempenho"].empty()) aplicarDesempenho(medirDesempenho());   // primeiro uso: ajusta ao PC
-    fprintf(stderr, "scrapcade: desempenho %d\n", desempenhoIdx());   // a bateria le (no PC leve a miniatura nao gira)
+    fprintf(stderr, "scrapcade: desempenho %d%s\n", desempenhoIdx(), PARADO ? " (parado para teste)" : "");   // a bateria le
     mkdirs(ROMS);
     setGames(scanGames());
     {   // voltando de um jogo: a lista de onde ele saiu, no mesmo jogo; ligando ou trocando o motor: a Tela inicial
@@ -5016,9 +5242,20 @@ int main() {
         else if (pmFim == 2) { pmFim = 0; pmStage = 2; any = true; }
         if (ctlStep >= 0 || netStage == 2 || tkOn || profStage) any = true;
         if (barsDue) lastBars = now;
-        if (any || animating || (naFileira && fAnimando) || backdropFading || toastOn || mnow != minute || barsDue) {
+        // fileira deslizando, esmaecer ou miniatura girando: um quadro atras do outro, no maximo a cada 16 ms
+        bool seguido = (naFileira && fAnimando) || trocando() || (naFileira && giraAgora() && !all.empty());
+        static bool seguiaAntes = false;   // e mais um quadro quando para: o ultimo do esmaecer ainda tinha a tela de antes
+        bool desenhar = any || animating || seguido || seguiaAntes || backdropFading || toastOn || mnow != minute || barsDue;
+        seguiaAntes = seguido;
+        if (desenhar) {
             minute = mnow;
             render();
+            static Uint32 quadroAnterior = 0;
+            if (seguido) {   // no renderizador por software nao ha vsync: o laco nao espera sozinho
+                Uint32 passou = SDL_GetTicks() - quadroAnterior;
+                if (passou < 16) SDL_Delay(16 - passou);
+            }
+            quadroAnterior = SDL_GetTicks();
         } else {
             SDL_Delay(30);
         }
