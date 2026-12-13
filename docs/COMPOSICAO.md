@@ -3,7 +3,7 @@
 Visão geral de cada peça do ScrapCade, com versão e função, e pontos para pesquisar melhorias.
 Estado de novembro de 2026.
 
-O sistema é montado em camadas: construção → boot → kernel → sistema base → gráficos e som → ScrapCade → emuladores → desktop.
+O sistema é montado em camadas: construção → boot → kernel → sistema base → gráficos e som → ScrapCade → emuladores (com o X só para o Xbox e o PS3).
 
 ---
 
@@ -68,7 +68,7 @@ Opções do menu:
 | **Drivers embutidos** | USB 1.1/2.0/3.0, SATA (AHCI), NVMe, cartão SD, exFAT, FAT, squashfs (zstd), OverlayFS, ISO9660 | Achar o pen drive e o HD em qualquer máquina |
 | **Drivers em módulo** | Vídeo: i915 (Intel), amdgpu e radeon (AMD), nouveau (NVIDIA). Som: codecs HDA. Rede: cabo, Wi-Fi e USB | Só o da máquina é carregado |
 | **initrd próprio** | BusyBox + glibc, 1,4 MB | Acha o `tos.squashfs` e monta o sistema |
-| **tos.squashfs** | zstd, ~430 MB | O sistema todo, somente leitura, com uma camada na memória |
+| **tos.squashfs** | zstd, ~715 MB em 64 bits e ~485 MB em 32 bits | O sistema todo, somente leitura, com uma camada na memória |
 
 Arquivos: `external/board/x86_64/initramfs/init` (initrd) e `external/board/x86_64/linux-tos.fragment` (drivers do kernel).
 
@@ -128,8 +128,6 @@ Scripts em `/usr/bin`:
 |---|---|
 | `tos-jogar` | Abre o emulador certo com a configuração central |
 | `tos-instalar` | Instala no HD |
-| `tos-desktop` | Abre o modo desktop |
-| `tos-navegador` | Abre o navegador |
 
 **Para pesquisar:**
 
@@ -223,8 +221,6 @@ Código em `external/package/scrapcade/src/`:
 
 Na versão de 32 bits entram os núcleos leves no lugar dos pesados: FCEUmm (NES), Snes9x 2010, PicoDrive (Mega Drive, Master System, Game Gear, SG-1000, Sega CD) e gpSP (GBA). O ScrapCade e o `tos-jogar` usam o primeiro núcleo instalado de cada console. Os emuladores que vêm prontos de fora (xemu, RPCS3, EmuTOS, Syncthing) usam versões de pelo menos duas semanas antes da compilação, com o hash da versão oficial fixado no pacote.
 
-**Modo desktop:** Fluxbox, PCManFM, navegador (MiniBrowser no 64 bits, NetSurf no 32), L3afpad (texto), Gnumeric 1.12.62 com goffice e libgsf (planilhas), MuPDF (PDF), feh (imagens) e mpv (vídeo e música); os tipos de arquivo abrem pelo `mimeapps.list`.
-
 Configuração central: `/usr/share/tos/retroarch.cfg`. Ela define:
 
 - Select + Start sai do jogo.
@@ -241,24 +237,21 @@ Configuração central: `/usr/share/tos/retroarch.cfg`. Ela define:
 
 ---
 
-## 9. Modo desktop (só abre quando pedido)
+## 9. X só para o Xbox e o PS3 (64 bits)
 
 | Peça | Função |
 |---|---|
-| **X.org** + driver modesetting + libinput | Base gráfica do desktop |
-| **Fluxbox** | Gerenciador de janelas (estilo antiX) |
-| **NetSurf 3.10** (GTK3) | Navegador; os downloads vão para "Jogos novos" |
-| **PCManFM 1.3.2** | Arquivos |
-| **xterm, nano** | Terminal e editor de texto |
-| **mpv** (+ ffmpeg) | Vídeo e música |
-| **feh, MuPDF** | Imagens e PDF |
-| **GTK3 + Adwaita** | Visual e ícones dos programas |
+| **X.org** + driver modesetting + libinput | Abre só quando começa um jogo de Xbox (xemu) ou PS3 (RPCS3), pelo `tos-jogar`, e fecha com ele |
+| **Mesa (GLX)** | OpenGL dentro do X para os dois emuladores |
+
+A versão de 32 bits não tem servidor X. Ficam só as bibliotecas do X que a libGL da Mesa usa: o RetroArch e os núcleos mupen64plus e vecx desenham pelo OpenGL de PC.
+
+Os programas do antigo desktop (navegador, arquivos, editor de texto, planilha, PDF, imagens e player) saíram na v0.23.0-beta. O que o menu faz continua: arquivos, página do celular, pasta na rede e downloads.
 
 **Para pesquisar:**
 
-- **Wayland com labwc ou cage** no lugar de X + Fluxbox: mais moderno.
-- **Navegador com JavaScript:** o NetSurf não roda sites modernos. As opções (Falkon, WebKitGTK) são bem mais pesadas.
-- **LibreOffice:** não existe no Buildroot; seria preciso empacotar ou usar AppImage.
+- **glamor** (o X desenhando pela placa de vídeo): o X abre sem ele, e então o xemu pode cair no desenho pelo processador numa placa de verdade. Ligar pede a libepoxy e um teste numa máquina com placa de vídeo.
+- **Wayland com cage** no lugar do X para os dois emuladores.
 
 ---
 
@@ -266,8 +259,8 @@ Configuração central: `/usr/share/tos/retroarch.cfg`. Ela define:
 
 | Item | Tamanho |
 |---|---|
-| Sistema (`tos.squashfs`) | ~430 MB em 64 bits (com os emuladores pesados e os firmwares de Wi-Fi), ~360 MB em 32 bits |
-| `.iso` | ~440 MB em 64 bits, ~375 MB em 32 bits |
+| Sistema (`tos.squashfs`) | ~715 MB em 64 bits (com os emuladores pesados, o X do Xbox e do PS3 e os firmwares de Wi-Fi), ~485 MB em 32 bits |
+| `.iso` | ~730 MB em 64 bits, ~500 MB em 32 bits |
 | `disk.img` | 1 GB (a SCRAPCADE; o resto do pen drive vira SCRAP-DADOS) |
 | Memória usada no menu | cerca de 100 a 150 MB |
 
