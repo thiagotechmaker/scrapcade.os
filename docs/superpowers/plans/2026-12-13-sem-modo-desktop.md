@@ -33,7 +33,7 @@ Este é o primeiro dos dois planos da v0.23.0-beta. O segundo (`2026-12-13-conso
 
 ---
 
-### Tarefa 1: Menu e overlay sem o desktop
+### Task 1: Menu e overlay sem o desktop
 
 **Files:**
 - Modify: `external/package/scrapcade/src/scrapcade.cpp`
@@ -111,7 +111,7 @@ git -c user.name=T-Tech-Maker -c user.email=T-Tech-Maker@users.noreply.github.co
   -- external/package/scrapcade external/board/common/rootfs-overlay external/board/x86_64/post-build.sh tests
 ```
 
-### Tarefa 2: Pacotes fora das duas versões
+### Task 2: Pacotes fora das duas versões
 
 **Files:**
 - Modify: `external/configs/tos_x86_64_defconfig`, `external/configs/tos_i686_defconfig`
@@ -187,7 +187,7 @@ git -c user.name=T-Tech-Maker -c user.email=T-Tech-Maker@users.noreply.github.co
   -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- external/configs external/Config.in external/package
 ```
 
-### Tarefa 3: Teste do X com o xemu e o RPCS3, e as duas baterias
+### Task 3: Teste do X com o xemu e o RPCS3, e as duas baterias
 
 **Files:**
 - Modify: `tests/testar.sh` (bloco novo depois do bloco do som, antes do `log "fim: ..."`)
@@ -255,7 +255,7 @@ git -c user.name=T-Tech-Maker -c user.email=T-Tech-Maker@users.noreply.github.co
   -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- tests/testar.sh tests/conferir.py
 ```
 
-### Tarefa 4: Documentação
+### Task 4: Documentação
 
 **Files:**
 - Modify: `CHANGELOG.md`, `README.md`, `site/index.html`, `docs/COMPOSICAO.md`, `docs/DETALHES.md`, `docs/ROTEIRO.md`
