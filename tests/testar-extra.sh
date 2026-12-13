@@ -16,12 +16,14 @@ for tentativa in 1 2; do   # o QEMU as vezes sai sozinho no inicio: uma segunda 
   U=teste/x-usb.img; usbpen $U
   ( sleep 30; senha; sleep 60
     k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
     opt 3; k ret; sleep 4; shot x_nav_raiz
     k ret; sleep 3; k ret; sleep 3; shot x_nav_jogo; k ret; sleep 15; shot x_nav_copiou
     k esc; sleep 1; k esc; sleep 1; k esc; sleep 1; k esc; sleep 20; shot x_carrossel_pen
     # (a lista do pen drive demora a montar com a maquina ocupada: o A de 1 s depois as vezes se perdia)
-    opt 22; k ret; sleep 3; k ret; sleep 4; k down; sleep 2; k ret; sleep 12; shot x_tema_proprio
+    opt 23; k ret; sleep 3; k ret; sleep 4; k down; sleep 2; k ret; sleep 12; shot x_tema_proprio
     opt 0; k ret; sleep 3; k right; k ret; sleep 3; k m a r i a; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+    sleep 3; shot x_maria_fileira   # perfil novo: cai na fileira (o thiago continua em Todos os jogos)
     opt 0; k ret; sleep 3; shot x_perfis_dois
     k delete; sleep 2; shot x_perfil_confirma; k ret; sleep 4; shot x_perfil_apagado
     echo quit ) | timeout 700 $Q $EFI -drive file=$D,format=raw,if=virtio \
@@ -90,7 +92,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai ao reiniciar depois de outros t
   ( sleep 30; senha; sleep 60
     k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
     sleep 150; shot x_ota_avisou                     # de fabrica so avisa que ha versao nova (nao baixa sozinho)
-    opt 43; k ret; sleep 20; shot x_ota_versao_nova  # Atualizar: mostra a versao nova
+    opt 44; k ret; sleep 20; shot x_ota_versao_nova  # Atualizar: mostra a versao nova
     k ret; sleep 180; shot x_ota_baixou              # A: baixa, confere e troca (a de agora fica como anterior)
     rm -f $F/latest                                  # o servidor falso para de anunciar (como depois de publicar)
     k ret; sleep 200; shot x_ota_reiniciou           # A: reinicia na versao nova
@@ -125,6 +127,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
   U=teste/x-usb2.img; usbpen $U
   ( sleep 30; senha; sleep 60
     k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
     opt 1; k ret; sleep 3; shot x_gratis
     k ret; sleep 40; k down; k ret; sleep 40; k down; k ret; sleep 40; shot x_gratis_baixou
     k esc; sleep 2; k esc; sleep 45; shot x_carrossel_gratis
@@ -146,6 +149,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
   D=teste/x-portmaster.img; cp $I/disk.img $D; truncate -s 3G $D
   ( sleep 30; senha; sleep 60
     k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
     shot x_ports_carrossel; k ret; sleep 30; shot x_portmaster_baixando; sleep 120; shot x_portmaster
     echo quit ) | timeout 600 $Q $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000 > teste/q13.log 2>&1
   [ -f teste/z_x_portmaster.ppm ] && break
@@ -159,6 +163,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
   W=http://127.0.0.1:18082   # porta propria: a parte principal pode rodar ao mesmo tempo
   ( sleep 30; senha; sleep 60
     k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
     log "envio Jogo Quebrado.z64: $(curl -g -s -m 30 -T "/tmp/Jogo Quebrado.z64" "$W/envio/Jogo%20Quebrado.z64" -o /dev/null -w '%{http_code}')"
     sleep 40; k right; sleep 3; shot x_quebrado_sel
     k ret; sleep 12; shot x_nao_abriu; sleep 10
@@ -181,8 +186,8 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
     k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     opt 13; sleep 1; shot x_painel_jogando; k right right; sleep 1; shot x_painel_filtro_tv; fecha
     opt 6; k right; sleep 2; shot x_painel_ordenar; k left; sleep 1; fecha
-    opt 35; k right; sleep 2; fecha; sleep 2; shot x_relogio_12h
-    opt 50; k ret; sleep 2; shot x_padrao_confirma; k esc; sleep 1; fecha
+    opt 36; k right; sleep 2; fecha; sleep 2; shot x_relogio_12h
+    opt 51; k ret; sleep 2; shot x_padrao_confirma; k esc; sleep 1; fecha
     echo system_powerdown; sleep 5; shot x_menu_energia; k esc; sleep 2   # botao de energia: menu
     echo quit ) | timeout 400 $Q $EFI -drive file=$D,format=raw,if=virtio > teste/q15.log 2>&1
   [ -f teste/z_x_padrao_confirma.ppm ] && break

@@ -38,7 +38,8 @@ P
 }
 seabios() { echo "-chardev file,id=seabios,path=$TOS/teste/$1-seabios.log -device isa-debugcon,iobase=0x402,chardev=seabios"; }   # registro da BIOS
 senha() { sleep 2; }   # o boot nao pede mais senha: ela e criada no painel, ao ligar o SSH
-Q="qemu-system-x86_64 -accel kvm -accel tcg -m 2048 -smp 4 -vga std -display none -monitor stdio"
+Q0="qemu-system-x86_64 -accel kvm -accel tcg -m 2048 -smp 4 -vga std -display none -monitor stdio"
+Q="$Q0 -smbios type=1,serial=scrapcade-parado"   # o S99scrapcade ve o serial e para o giro das miniaturas (fotos iguais)
 EFI="-bios /usr/share/ovmf/OVMF.fd"
 # ajudantes usados pelas duas partes
 porta() {   # aberta = conecta e nao fecha na hora (Samba espera, SSH manda a saudacao)
@@ -86,6 +87,7 @@ W=http://127.0.0.1:18080
 (
   sleep 30; senha; sleep 60
   k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+  shot sc_instalacao_nova   # fileira de uma instalacao nova: Todos e Ports (so o PortMaster)
   log "pagina web: $(curl -s -m 10 -o /dev/null -w '%{http_code}' $W/)  lista de arquivos: $(curl -s -m 10 "$W/fs/lista?a=" | head -c 60)"
   for f in nes/"Aventura de Teste.nes" snes/"Corrida de Teste (U) [!].sfc" n64/"Jogo de Teste 64.z64" gb/"Quebra-Cabeça de Teste.gb" megadrive/"Plataforma Sem Capa.md" psx/"Disco de Teste.cue"; do
     log "envio $(basename "$f"): $(up "$RO/$f" "envio/$(enc "$(basename "$f")")")"; done
@@ -112,31 +114,39 @@ W=http://127.0.0.1:18080
   for f in nes/"Aventura de Teste" snes/"Corrida de Teste (U) [!]" n64/"Jogo de Teste 64" gb/"Quebra-Cabeça de Teste" psx/"Disco de Teste"; do
     s=${f%%/*}; b=$(basename "$f"); x=$(ls "$RO/$s" | grep -F "$b." | head -1)
     log "capa $b: $(up "$RO/$s/images/$b.png" "capa/$(enc "$s/$x")")"; done
-  sleep 30; k right; sleep 1; k left; sleep 4; shot sc_carrossel
+  sleep 30; k right; sleep 1; k left; sleep 4; shot sc_consoles             # fileira em Todos (os jogos chegaram com ela na tela)
+  k right right; sleep 3; shot sc_consoles_andou                             # Super Nintendo
+  k ret; sleep 3; shot sc_console_jogos                                      # A: os jogos do Super Nintendo
+  k e; sleep 3; shot sc_console_proximo                                      # RB: Nintendo 64
+  k esc; sleep 3; shot sc_consoles_volta                                     # B: fileira no Nintendo 64
+  k left left left; sleep 2; k ret; sleep 3; shot sc_carrossel               # Todos
   k right right; sleep 3; shot sc_andou; k left left; sleep 2
   k e; sleep 3; shot sc_filtro_fav; k e; sleep 3; shot sc_filtro_mais; k e; sleep 3; shot sc_filtro_console; k q q q; sleep 2
   k x; sleep 2; shot sc_favorito
   k d; sleep 3; shot sc_detalhes; k ret; sleep 2; shot sc_colecoes; k ret; sleep 2; k r p g; k ret; sleep 3; shot sc_colecao_nova; k esc; sleep 1; k d; sleep 2
-  k ret; sleep 30; shot sc_jogando; echo "sendkey esc 1000"; sleep 75; shot sc_voltou_do_jogo
+  k ret; sleep 30; shot sc_jogando; echo "sendkey esc 1000"; sleep 75; shot sc_voltou_do_jogo   # volta para Todos
+  k c; sleep 3; shot sc_continuar; k c; sleep 3; shot sc_continuar_fileira   # Start: Continuar jogando; Start de novo: fileira
+  opt 7; k right; sleep 2; fecha; k left left left; sleep 3; shot sc_consoles_vazios; k right right right; opt 7; k left; sleep 2; fecha   # Half-Life, vazio (o último é Ports, com o PortMaster)
+  opt 22; k right; sleep 2; shot p_inicio; fecha; sleep 3; shot sc_inicio_todos; opt 22; k left; sleep 2; fecha
   log "samba antes: $(porta 18445)  ssh antes: $(porta 18022)"
   opt 0; k ret; sleep 3; shot p_perfil; fecha
-  opt 33; k right; sleep 2; shot p_energia; fecha
-  opt 22; k right; sleep 3; shot p_tema; k esc; sleep 4; shot sc_tema_8bits; opt 22; k left; sleep 1; fecha
-  opt 24; k right; sleep 2; shot p_anim; k left; fecha
-  opt 25; k right; sleep 3; shot p_capas_off; k left; sleep 2; fecha
-  opt 26; k right; sleep 2; shot p_fundo_off; k left; fecha
-  opt 46; sleep 1; shot p_motor; fecha
-  opt 37; k ret; sleep 8; shot p_rede; fecha
-  opt 30; k ret; sleep 12; shot p_bluetooth; fecha
-  opt 38; k right; sleep 6; log "samba desligado: $(porta 18445)"; shot p_samba_off; k right; sleep 6; log "samba religado: $(porta 18445)"; fecha
-  opt 39; k right; sleep 3; k t e s t e 1 2 3 ret; sleep 2; k t e s t e 1 2 3 ret; sleep 6; log "ssh ligado: $(porta 18022)"; shot p_ssh_on; k right; sleep 6; log "ssh desligado de novo: $(porta 18022)"; fecha
-  opt 28; k ret; sleep 3; shot p_controle; fecha
-  opt 48; k ret; sleep 3; shot p_comojogar; fecha
+  opt 34; k right; sleep 2; shot p_energia; fecha
+  opt 23; k right; sleep 3; shot p_tema; k esc; sleep 4; shot sc_tema_8bits; opt 23; k left; sleep 1; fecha
+  opt 25; k right; sleep 2; shot p_anim; k left; fecha
+  opt 26; k right; sleep 3; shot p_capas_off; k left; sleep 2; fecha
+  opt 27; k right; sleep 2; shot p_fundo_off; k left; fecha
+  opt 47; sleep 1; shot p_motor; fecha
+  opt 38; k ret; sleep 8; shot p_rede; fecha
+  opt 31; k ret; sleep 12; shot p_bluetooth; fecha
+  opt 39; k right; sleep 6; log "samba desligado: $(porta 18445)"; shot p_samba_off; k right; sleep 6; log "samba religado: $(porta 18445)"; fecha
+  opt 40; k right; sleep 3; k t e s t e 1 2 3 ret; sleep 2; k t e s t e 1 2 3 ret; sleep 6; log "ssh ligado: $(porta 18022)"; shot p_ssh_on; k right; sleep 6; log "ssh desligado de novo: $(porta 18022)"; fecha
+  opt 29; k ret; sleep 3; shot p_controle; fecha
+  opt 49; k ret; sleep 3; shot p_comojogar; fecha
   opt 10; k ret; sleep 4; shot p_bios; fecha
-  opt 43; k ret; sleep 20; shot p_atualizar; fecha
-  opt 45; k ret; sleep 4; shot p_instalar; fecha
-  opt 42; k right; sleep 3; shot p_ingles; k left; sleep 2; fecha
-  opt 49; k ret; sleep 4; shot p_info; fecha
+  opt 44; k ret; sleep 20; shot p_atualizar; fecha
+  opt 46; k ret; sleep 4; shot p_instalar; fecha
+  opt 43; k right; sleep 3; shot p_ingles; k left; sleep 2; fecha
+  opt 50; k ret; sleep 4; shot p_info; fecha
   echo quit
 ) | timeout 1200 $Q $EFI -drive file=$D,format=raw,if=virtio \
     -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080,hostfwd=tcp:127.0.0.1:18445-:445,hostfwd=tcp:127.0.0.1:18022-:22 \
@@ -146,7 +156,7 @@ log "disco particoes: $(rotulos $D)"
 for tentativa in 1 2; do   # o QEMU as vezes cai ao ligar ("dumped core"): uma segunda tentativa
   D=teste/t-som.img; cp $I/disk.img $D; truncate -s 3G $D
   ( sleep 30; senha; sleep 60; k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
-    opt 29; k left; sleep 2; shot p_volume; k ret; sleep 4; echo quit ) | timeout 300 $Q $EFI -drive file=$D,format=raw,if=virtio     -audiodev wav,id=s0,path=$TOS/teste/som2.wav -device intel-hda -device hda-output,audiodev=s0 > teste/q7.log 2>&1
+    opt 30; k left; sleep 2; shot p_volume; k ret; sleep 4; echo quit ) | timeout 300 $Q $EFI -drive file=$D,format=raw,if=virtio     -audiodev wav,id=s0,path=$TOS/teste/som2.wav -device intel-hda -device hda-output,audiodev=s0 > teste/q7.log 2>&1
   [ -s teste/som2.wav ] && [ -f teste/z_p_volume.ppm ] && break
   log "som: QEMU caiu (tentativa $tentativa), repetindo"
 done
@@ -176,6 +186,7 @@ NX="-cpu max -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080"
 (
   sleep 30; senha; sleep 60
   k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+  opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
   pasta roms xbox; pasta roms ps3   # num disco novo so existe a pasta roms/ports
   for f in mcpx_1.0.bin Complex_4627.bin xbox_hdd.qcow2 PS3UPDAT.PUP; do
     log "envio bios/$f: $(up "teste/x/$f" "fs/enviar?a=bios&n=$(enc "$f")")"; done
@@ -193,6 +204,27 @@ NX="-cpu max -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080"
   echo "sendkey esc 3000"; sleep 15; log "ps3: $(resumo_x ps3 "RPCS3: SYS")"
   echo quit
 ) | timeout 600 $Q $EFI -drive file=$D,format=raw,if=virtio $NX > teste/q-x.log 2>&1
+# ---------------------------------------------------------------- processador: fileira no medio, carrossel e fileira no leve
+# Copia do disco do bloco principal (perfil thiago em Consoles), sem o interruptor de parar o giro ($Q0). O nivel do perfil
+# vem do registro (a linha do login: scrapcade: desempenho N no perfil ...) e e posto no medio e depois no leve. A maquina
+# virtual nao tem aceleracao de video, entao a miniatura fica parada nos dois e o processador tem de ficar baixo (girando
+# sem aceleracao, ela ocupava todos os nucleos). Os numeros vao para o resumo; sem a linha do login, nao ha medicao.
+cpu() {   # % de um núcleo usado pela QEMU do disco $1 em $2 segundos
+  local p t0 t1; p=$(pgrep -f "^qemu-system.*$1" | head -1)
+  t0=$(awk '{print $14+$15}' /proc/$p/stat); sleep $2; t1=$(awk '{print $14+$15}' /proc/$p/stat)
+  echo $(( (t1 - t0) * 100 / ($(getconf CLK_TCK) * $2) )); }
+D=teste/t-cpu.img; cp teste/t-sc.img $D
+(
+  sleep 30; senha; sleep 60; k ret; sleep 20   # perfil: a fileira abre no console do ultimo jogo
+  d=$(curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/scrapcade.log)" | sed -n 's/.*scrapcade: desempenho \([0-9]\) no perfil.*/\1/p' | tail -1)
+  if [ -z "$d" ]; then log "cpu: o registro nao tem o nivel do perfil (a linha do login)"; else
+  opt 48; for i in $(seq $(( (4 - d) % 3 ))); do k right; done; fecha   # da a volta: 0 leve, 1 medio, 2 forte
+  sleep 10; log "cpu fileira (medio): $(cpu t-cpu.img 20)%"
+  k ret; sleep 10; log "cpu carrossel: $(cpu t-cpu.img 20)%"
+  opt 48; k right; k right; fecha   # medio, forte, leve; o segundo Esc volta da lista para a fileira
+  sleep 10; log "cpu fileira (leve): $(cpu t-cpu.img 20)%"; fi
+  echo quit
+) | timeout 400 $Q0 $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080 > teste/q-cpu.log 2>&1
 log "fim: $(ls teste/z_*.ppm | wc -l) capturas"
 fi   # fim da parte principal
 [ "$PARTE" != principal ] && source "$TOS/tests/testar-extra.sh"   # pen drive, tema proprio, perfis, instalar no HD, atualizacao
