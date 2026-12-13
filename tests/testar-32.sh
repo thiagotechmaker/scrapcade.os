@@ -20,7 +20,7 @@ senha() { sleep 2; }   # o boot nao pede mais senha: ela e criada no painel, ao 
 opt() { k tab; sleep 2; for i in $(seq $1); do echo "sendkey down"; sleep 0.25; done; sleep 1; }
 fecha() { k esc; sleep 1; k esc; sleep 1; }
 W=http://127.0.0.1:18081
-Q="qemu-system-i386 -accel kvm -accel tcg -cpu n270 -m 1024 -smp 2 -vga std -display none -monitor stdio"
+Q="qemu-system-i386 -accel kvm -accel tcg -cpu n270 -m 1024 -smp 2 -vga std -display none -monitor stdio -smbios type=1,serial=scrapcade-parado"
 rm -f teste/y32_*.ppm teste/aprovado-32
 falhas=0
 
@@ -42,9 +42,9 @@ for tentativa in 1 2; do
     k ret; sleep 4; k t h i a g o; k ret; sleep 4; k ret; sleep 4; k ret; sleep 30
     log "pagina web: $(curl -s -m 15 -o /dev/null -w '%{http_code}' $W/)"
     log "envio nes: $(curl -g -s -m 60 -T "$TOS/tests/roms/nes/Aventura de Teste.nes" "$W/envio/Aventura%20de%20Teste.nes" -o /dev/null -w '%{http_code}')"
-    sleep 60; k right; sleep 6; shot carrossel
+    sleep 60; shot fileira; k right; sleep 3; k ret; sleep 6; shot carrossel   # fileira: Todos, NES e Ports; o A abre a lista do NES
     k ret; sleep 50; shot jogando; echo "sendkey esc 1000"; sleep 90; shot voltou
-    opt 49; k ret; sleep 6; shot info; fecha
+    opt 50; k ret; sleep 6; shot info; fecha
     echo quit
   ) | timeout 1200 $Q -drive file=$D,format=raw -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18081-:8080 > teste/q32b.log 2>&1
   [ -f teste/y32_carrossel.ppm ] && break
@@ -61,7 +61,7 @@ d = sys.argv[1]; ok = True
 def abre(n):
     p = os.path.join(d, f"y32_{n}.ppm")
     return Image.open(p).convert("RGB") if os.path.exists(p) else None
-for n in ("iso_primeiro_boot", "carrossel", "jogando", "voltou", "info"):
+for n in ("iso_primeiro_boot", "fileira", "carrossel", "jogando", "voltou", "info"):
     im = abre(n)
     cores = len(im.getcolors(1 << 20) or []) if im else 0
     print(f"tela {n}: {'falta' if not im else f'{im.size[0]}x{im.size[1]}, {cores} cores'}")
