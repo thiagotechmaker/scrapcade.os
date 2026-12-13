@@ -14,7 +14,7 @@ else
     cp -f "$TARGET_DIR/lib/grub/i386-pc/boot.img" "$BINARIES_DIR"
 fi
 
-# ScrapCade: o X so abre pelo "Modo desktop" do ScrapCade. O script do pacote ligava o X no boot,
+# ScrapCade: o X so abre pelo tos-jogar, para o Xbox (xemu) e o PS3 (RPCS3). O script do pacote ligava o X no boot,
 # pegava a tela antes do ScrapCade e deixava tudo preto.
 rm -f "$TARGET_DIR/etc/init.d/S40xorg"
 
