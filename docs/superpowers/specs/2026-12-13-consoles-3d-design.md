@@ -1,6 +1,6 @@
 # Tela de consoles com miniaturas 3D
 
-Versão: v0.23.0-beta. Escrito em 13/12/2026. Situação: esperando a aprovação do usuário.
+Versão: v0.23.0-beta. Escrito e aprovado pelo usuário em 13/12/2026, só para o PC.
 
 ## Para que serve
 
@@ -17,7 +17,7 @@ O pedido (13/12/2026): organizar os jogos por console, com cada console aparecen
 
 ## Fora do escopo
 
-- **iChroma** (Java, Android 2.3): esta versão é só para o PC (a confirmar com o usuário).
+- **iChroma** (Java, Android 2.3): esta versão é só para o PC (confirmado pelo usuário em 13/12/2026).
 - Carregar modelos de arquivo (.obj, .gltf), texturas ou um editor de modelos.
 - Miniatura por jogo: as capas continuam como estão.
 - Mudar o carrossel de capas, os painéis ou a abertura dos jogos.
