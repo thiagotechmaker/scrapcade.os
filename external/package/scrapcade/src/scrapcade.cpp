@@ -3986,6 +3986,9 @@ static void login(int i) {
     prefs.clear();
     loadPrefs();
     if (!engine.empty() && prefs["engine"].empty()) prefs["engine"] = engine;
+    // perfil novo (ou de antes do desempenho automatico): mede o PC, como o menu faz ao ligar. Sem isso o nivel vazio
+    // valia Fraco: emuladores leves, miniatura parada e o aviso de PC fraco nos consoles pesados
+    if (prefs["desempenho"].empty()) aplicarDesempenho(medirDesempenho());
     aplicarTemaPrefs();
     T.escala = escalaFonte();
     T.clear();

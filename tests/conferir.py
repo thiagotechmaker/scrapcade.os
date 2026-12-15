@@ -30,6 +30,7 @@ ESPERADO = [
     (r"xbox: X abriu, sem biblioteca faltando", "Xbox: o tos-jogar abre o X e o xemu sem o desktop"),
     (r"cpu fileira \(medio\): [1-4]?\d%", "fileira no médio sem aceleração de vídeo: parada, abaixo de 50% do processador"),
     (r"cpu fileira \(leve\): [1-4]?\d%", "fileira no leve: parada, abaixo de 50% do processador"),
+    (r"perfil novo: desempenho (\d) \(medido \1\)", "perfil novo: o nível que o menu mediu, não o Fraco"),
 ]
 
 
