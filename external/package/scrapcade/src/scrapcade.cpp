@@ -16,6 +16,7 @@
 #include "miniaturas.h"
 #include "meta.h"
 #include "capas.h"
+#include "cache.h"
 #include "organizar.h"
 #include "envio.h"
 #include "bios.h"
@@ -303,7 +304,8 @@ static Gfx G;
 static Text T;
 static std::unordered_map<std::string, SDL_Texture *> images;   // logos, botoes, fundo
 static std::unordered_map<std::string, SDL_Texture *> cards;    // capas prontas por jogo
-static std::unordered_map<std::string, SDL_Texture *> backs;    // fundos por cor/tema
+// fundos por cor/tema, cada um do tamanho da tela: no maximo 6 (o deslize usa 2 por vez), sai o usado ha mais tempo
+static Cache::LRU<SDL_Texture *> backs(6, [](SDL_Texture *&t) { SDL_DestroyTexture(t); });
 
 static SDL_Texture *image(const std::string &path) {
     auto it = images.find(path);
@@ -370,8 +372,7 @@ static float margin() { return float(int(3 * G.u)); }
 static SDL_Texture *background(uint32_t col) {
     bool fu = temaUser >= 0 && !temasUser[temaUser].fundo.empty();
     std::string key = std::to_string(theme) + "|" + std::to_string(temaUser) + "|" + std::to_string(theme == AURORA || fu ? 0 : col);
-    auto it = backs.find(key);
-    if (it != backs.end()) return it->second;
+    if (SDL_Texture **guardado = backs.achar(key)) return *guardado;
     SDL_Texture *t = SDL_CreateTexture(G.r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, G.W, G.H);
     SDL_Texture *alvo = SDL_GetRenderTarget(G.r);   // o esmaecer pode estar desenhando numa textura
     SDL_SetRenderTarget(G.r, t);
@@ -464,7 +465,7 @@ static SDL_Texture *background(uint32_t col) {
         break;
     }
     SDL_SetRenderTarget(G.r, alvo);
-    backs[key] = t;
+    backs.guardar(key, t);
     return t;
 }
 
@@ -616,10 +617,7 @@ static void clearCards() {
     cards.clear();
 }
 
-static void clearBacks() {
-    for (auto &kv : backs) SDL_DestroyTexture(kv.second);
-    backs.clear();
-}
+static void clearBacks() { backs.limpar(); }
 
 // ------------------------------------------------------------------ carrossel (CarouselGL.drawCover)
 
