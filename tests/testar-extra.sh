@@ -156,7 +156,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
   ( sleep 30; senha; sleep 60
     k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
-    shot x_ports_carrossel; k ret; sleep 30; shot x_portmaster_baixando; sleep 120; shot x_portmaster
+    shot x_ports_carrossel; k ret; espera_tela x_portmaster_baixando 180; shot x_portmaster_baixando; sleep 120; shot x_portmaster
     echo quit ) | timeout 600 $Q $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000 > teste/q13.log 2>&1
   [ -f teste/z_x_portmaster.ppm ] && break
   log "QEMU caiu antes de x_portmaster (tentativa $tentativa), repetindo"

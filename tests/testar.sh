@@ -15,12 +15,15 @@ rotulos() {   # nomes das particoes de um disco (sem precisar de root)
     blkid -p -o value -s LABEL -O $((st * 512)) "$1" 2>/dev/null; done | tr '\n' ' '; }
 k() { for c in "$@"; do echo "sendkey $c"; sleep 0.5; done; }
 shot() { echo "screendump $TOS/teste/z_$1.ppm"; }
-acorda() { for i in $(seq 24); do echo "sendkey up"; sleep 0.3; done; }   # para a contagem do menu de boot assim que ele aparece (o do UEFI espera so 1 s: um toque a cada 0,3 s nao deixa passar)
-# BIOS antigo (SeaBIOS): espera o menu de boot estar na tela antes de apertar qualquer tecla (no maximo 60 s).
-# Tecla apertada enquanto a SeaBIOS prepara o teclado enche o buffer dele: ela desiste do teclado ("Timeout at
-# i8042_flush" no registro) e o menu nao responde mais, liga sozinho (o Linux depois liga o teclado por conta propria).
-# Com a maquina lenta (a primeira da bateria) as 4 primeiras teclas ja chegavam antes disso, e o primeiro teste caia
-# (12/12/2026). Menu do SYSLINUX: 640x480 com o fundo inteiro claro; do GRUB em texto: 720x400 com a caixa do menu.
+# Espera o menu de boot estar na tela antes de apertar qualquer tecla (no maximo 60 s), na BIOS antiga e no UEFI.
+# BIOS antigo (SeaBIOS): tecla apertada enquanto ela prepara o teclado enche o buffer dele: ela desiste do teclado
+# ("Timeout at i8042_flush" no registro) e o menu nao responde mais, liga sozinho (o Linux depois liga o teclado por
+# conta propria). Com a maquina lenta (a primeira da bateria) as 4 primeiras teclas ja chegavam antes disso, e o
+# primeiro teste caia (12/12/2026). UEFI: as teclas iam por tempo (24 toques em 7 s); num boot mais lento o firmware
+# ainda mostrava a logo, a primeira seta se perdeu e o Enter ligou o sistema no lugar do teste de memoria (15/12/2026).
+# Menu do SYSLINUX: 640x480 com o fundo inteiro claro; do GRUB em texto: 720x400 com a caixa do menu; do GRUB no UEFI
+# (1280x800 no OVMF): a borda da caixa, um trecho claro continuo de mais de 40% da largura numa linha (na logo do
+# firmware o maior trecho tem 15%; a barra de progresso dele, quando existe, fica embaixo, fora das linhas olhadas).
 espera_menu() {
   for i in $(seq 120); do
     rm -f $TOS/teste/espera.ppm; echo "screendump $TOS/teste/espera.ppm"; sleep 0.5
@@ -30,11 +33,30 @@ from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")
 px = list(im.resize((80, 60)).getdata())
 claro = sum(1 for p in px if max(p) > 30) / len(px)
-sys.exit(0 if (im.size == (640, 480) and claro > 0.5) or (im.size == (720, 400) and 0.1 < claro < 0.6) else 1)
+def faixa():   # maior trecho claro continuo numa linha (entre 15% e 75% da altura), em fracao da largura
+    w, h = im.size; d = im.convert("L").point(lambda v: 255 if v >= 100 else 0).tobytes()
+    return max(len(t) for y in range(h * 15 // 100, h * 75 // 100) for t in d[y * w:(y + 1) * w].split(b"\0")) / w
+sys.exit(0 if (im.size == (640, 480) and claro > 0.5) or (im.size == (720, 400) and 0.1 < claro < 0.6)
+         or (im.size[0] >= 800 and faixa() > 0.4) else 1)
 P
   done
   rm -f $TOS/teste/espera.ppm
   k up up   # para a contagem
+}
+# Tela que depende da internet (o PortMaster baixando e abrindo): espera ficar como a referencia, olhando a cada 2 s,
+# no maximo $2 s, em vez de um tempo fixo (15/12/2026: com a internet lenta, aos 30 s ainda "Fetching latest info";
+# 2 min depois a tela estava igual). Mesma conta e mesmo limite do tests/conferir.py.
+espera_tela() {
+  for i in $(seq $(($2 / 2))); do
+    rm -f $TOS/teste/espera.ppm; echo "screendump $TOS/teste/espera.ppm"; sleep 2
+    /usr/bin/python3 - $TOS/teste/espera.ppm $TOS/tests/referencias/$1.png > /dev/null 2>&1 <<'P' && break
+import sys
+from PIL import Image, ImageChops, ImageStat
+a, b = Image.open(sys.argv[1]).convert("L").resize((160, 100)), Image.open(sys.argv[2]).convert("L")
+sys.exit(0 if ImageStat.Stat(ImageChops.difference(a, b)).mean[0] / 2.55 <= 9.0 else 1)
+P
+  done
+  rm -f $TOS/teste/espera.ppm
 }
 seabios() { echo "-chardev file,id=seabios,path=$TOS/teste/$1-seabios.log -device isa-debugcon,iobase=0x402,chardev=seabios"; }   # registro da BIOS
 senha() { sleep 2; }   # o boot nao pede mais senha: ela e criada no painel, ao ligar o SSH
@@ -68,7 +90,7 @@ D=teste/t-bios.img; cp $I/disk.img $D; truncate -s 3G $D
 ( espera_menu; k down; sleep 1; k down down down; sleep 1; shot boot_bios_memsel; k ret; sleep 25; shot boot_bios_memtest; echo quit ) | timeout 120 $Q $(seabios q1) -drive file=$D,format=raw > teste/q1.log 2>&1
 ( espera_menu; k down; k ret; sleep 9; shot boot_logo_kernel; sleep 36; senha; sleep 70; shot boot_bios_compat; echo quit ) | timeout 230 $Q $(seabios q2) -drive file=$D,format=raw > teste/q2.log 2>&1
 cp $I/disk.img $D; truncate -s 3G $D
-( acorda; shot boot_uefi_menu; k down; sleep 1; k down; sleep 1; k down; sleep 1; shot boot_uefi_memsel; k ret; sleep 25; shot boot_uefi_memtest; echo quit ) | timeout 90 $Q $EFI -drive file=$D,format=raw,if=virtio > teste/q3.log 2>&1
+( espera_menu; shot boot_uefi_menu; k down; sleep 1; k down; sleep 1; k down; sleep 1; shot boot_uefi_memsel; k ret; sleep 25; shot boot_uefi_memtest; echo quit ) | timeout 90 $Q $EFI -drive file=$D,format=raw,if=virtio > teste/q3.log 2>&1
 # .iso gravado direto: arruma no 1o boot; no 2o boot (BIOS, GRUB) o teste de memoria
 for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentativa, com o .iso intacto de novo
   D=teste/t-iso.img; cp $ISO $D; truncate -s 4G $D
