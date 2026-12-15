@@ -1329,12 +1329,12 @@ static void limparMiniaturas() {
     }
 }
 
-// O item numa imagem lado x lado (no tema 8 bits, a um quarto do lado e sem suavizar)
-static void desenharMini(const std::string &id, int lado, float yaw, bool sel, Mini::Imagem &img) {
+// O item numa imagem lado x lado, com ss x ss amostras por pixel, a mesma para a fileira inteira (Fileira::superamostra);
+// no tema 8 bits, a um quarto do lado
+static void desenharMini(const std::string &id, int lado, int ss, float yaw, bool sel, Mini::Imagem &img) {
     uint32_t c = Fileira::cor(id);
-    bool pixel = theme == PIXEL;
-    int px = pixel ? std::max(1, lado / 4) : lado;
-    Mini::desenhar(malhaDe(Fileira::forma(id), c, sel ? accent(c) : c), yaw, px, px, (pixel || lado > 700) ? 1 : 2, img);
+    int px = theme == PIXEL ? std::max(1, lado / 4) : lado;
+    Mini::desenhar(malhaDe(Fileira::forma(id), c, sel ? accent(c) : c), yaw, px, px, ss, img);
 }
 
 static SDL_Texture *texturaMini(int w, int h, int acesso) {
@@ -1347,8 +1347,8 @@ static SDL_Texture *texturaMini(int w, int h, int acesso) {
 }
 
 // Item parado, guardado: no maximo 24 texturas; passando disso, sai a usada ha mais tempo
-static const MiniTex &miniParada(const std::string &id, int lado, float yaw, bool sel) {
-    std::string k = id + "|" + std::to_string(lado) + "|" + std::to_string(std::lround(yaw * 100)) + "|" + (sel ? "s" : "n") +
+static const MiniTex &miniParada(const std::string &id, int lado, int ss, float yaw, bool sel) {
+    std::string k = id + "|" + std::to_string(lado) + "x" + std::to_string(ss) + "|" + std::to_string(std::lround(yaw * 100)) + "|" + (sel ? "s" : "n") +
                     "|" + std::to_string(theme) + "|" + std::to_string(G.W) + "x" + std::to_string(G.H);
     auto it = miniCache.find(k);
     if (it == miniCache.end()) {
@@ -1360,7 +1360,7 @@ static const MiniTex &miniParada(const std::string &id, int lado, float yaw, boo
             miniCache.erase(velha);
         }
         static Mini::Imagem img;
-        desenharMini(id, lado, yaw, sel, img);
+        desenharMini(id, lado, ss, yaw, sel, img);
         MiniTex m;
         if (img.w > 0 && (m.t = texturaMini(img.w, img.h, SDL_TEXTUREACCESS_STATIC))) {
             SDL_UpdateTexture(m.t, nullptr, img.px.data(), img.w * 4);
@@ -1374,11 +1374,12 @@ static const MiniTex &miniParada(const std::string &id, int lado, float yaw, boo
 }
 
 // Item redesenhado (girando ou no deslize), numa textura propria do tamanho do item do meio
-static const MiniTex &miniRedesenhada(MiniTex &m, const std::string &id, int lado, float yaw, bool sel, int capacidade) {
-    std::string feito = id + "|" + std::to_string(lado) + "|" + std::to_string(std::lround(yaw * 1000)) + "|" + (sel ? "s" : "n");
+static const MiniTex &miniRedesenhada(MiniTex &m, const std::string &id, int lado, int ss, float yaw, bool sel,
+                                      int capacidade) {
+    std::string feito = id + "|" + std::to_string(lado) + "x" + std::to_string(ss) + "|" + std::to_string(std::lround(yaw * 1000)) + "|" + (sel ? "s" : "n");
     if (m.t && feito == m.feito) return m;   // no mesmo angulo (giro parado): a textura ja tem o desenho
     static Mini::Imagem img;
-    desenharMini(id, lado, yaw, sel, img);
+    desenharMini(id, lado, ss, yaw, sel, img);
     int tw = 0, th = 0;
     if (m.t) SDL_QueryTexture(m.t, nullptr, nullptr, &tw, &th);
     if (img.w > tw || img.h > th) {
@@ -1464,6 +1465,7 @@ static void drawFileira() {
         drawEmpty();
     } else if (n > 0) {   // as miniaturas, de longe para perto, como as capas no carrossel
         float S = std::floor(areaH() * 0.56f);
+        int ss = Fileira::superamostra(int(S), theme == PIXEL);   // a mesma suavizacao para a fileira inteira
         int cap = theme == PIXEL ? std::max(1, int(S) / 4) : int(S), deslize = 0;
         int base = int(std::lround(fpos));
         // Lugar do item: o do meio vai de coverY() - S/2 para baixo; os dos lados descem um pouco, como as capas
@@ -1495,9 +1497,9 @@ static void drawFileira() {
                 bool sel = a < 0.5f;   // o do meio: a borda do pedestal passa para o que chega na metade do deslize
                 float seg = fAnimando ? (i == fGiroIdx ? fGiroSai : 0) : (i == falvo ? fGiro : 0);
                 float yaw = Fileira::yaw(off, seg, true);
-                const MiniTex &m = (a >= 1 || (!fAnimando && seg == 0)) ? miniParada(id, lado, yaw, sel)
-                                   : fAnimando ? miniRedesenhada(miniDeslize[deslize++ & 1], id, lado, yaw, sel, cap)
-                                               : miniRedesenhada(miniGiro, id, lado, yaw, sel, cap);
+                const MiniTex &m = (a >= 1 || (!fAnimando && seg == 0)) ? miniParada(id, lado, ss, yaw, sel)
+                                   : fAnimando ? miniRedesenhada(miniDeslize[deslize++ & 1], id, lado, ss, yaw, sel, cap)
+                                               : miniRedesenhada(miniGiro, id, lado, ss, yaw, sel, cap);
                 mostrarMini(m, cx, topo, lado, Fileira::brilho(off) * (contarLista(id) > 0 ? 1 : Fileira::BRILHO_VAZIO));
             }
     }

@@ -1,9 +1,12 @@
 // Mede o tempo das miniaturas no PC que compila (nao entra no rodar.sh):
 //   g++ -std=c++17 -O2 -I external/package/scrapcade/src tests/miniaturas/medir.cpp -o /tmp/medir && /tmp/medir
-// Para cada forma, 120 quadros com o yaw andando 0,0117 rad por quadro (0,7 rad/s a 60 quadros por segundo):
-//   parado  - o item do meio em 1080p: 506 x 506 com ss = 2;
-//   deslize - os dois itens que cruzam o meio, no mesmo quadro: 506 x 506 e 410 x 410, ambos com ss = 2;
-//   4K      - o item do meio em 4K: 1012 x 1012 com ss = 1.
+// Para cada forma, 120 quadros com o yaw andando 0,0117 rad por quadro (0,7 rad/s a 60 quadros por segundo). O item do
+// meio tem S = floor(areaH * 0,56): 506 px em 1080p, 675 em 1440p e 1012 em 4K; os dos lados, 62% dele. A
+// superamostragem e a da fileira inteira, Fileira::superamostra(S):
+//   parado  - o item do meio girando, em 1080p e em 1440p;
+//   deslize - os dois itens que cruzam o meio no mesmo quadro: 506 e 410 em 1080p; em 4K, o par mais caro, 939 e 700;
+//   4K      - o item do meio em 4K;
+//   lado 4K - um item do lado em 4K, 628 px (um entra na fileira a cada passo do direcional segurado).
 // E a montagem: cena() das 22 formas, uma vez. Sai com erro se a media da pior forma passar do limite.
 #include "fileira.h"
 #include "miniaturas.h"
@@ -17,6 +20,8 @@ using Relogio = std::chrono::steady_clock;
 double ms(Relogio::time_point a, Relogio::time_point b) {
     return std::chrono::duration<double, std::milli>(b - a).count();
 }
+
+int ss(int S) { return Fileira::superamostra(S, false); }
 
 struct Cenario {
     const char *nome;
@@ -37,14 +42,23 @@ int main() {
 
     const Cenario cenarios[] = {
         {"parado 1080p", 2.0,
-         [](const Mini::Malha &m, float yaw, Mini::Imagem &a, Mini::Imagem &) { Mini::desenhar(m, yaw, 506, 506, 2, a); }},
+         [](const Mini::Malha &m, float yaw, Mini::Imagem &a, Mini::Imagem &) { Mini::desenhar(m, yaw, 506, 506, ss(506), a); }},
         {"deslize 1080p", 3.0,
          [](const Mini::Malha &m, float yaw, Mini::Imagem &a, Mini::Imagem &b) {
-             Mini::desenhar(m, yaw, 506, 506, 2, a);
-             Mini::desenhar(m, yaw + 1.0f, 410, 410, 2, b);
+             Mini::desenhar(m, yaw, 506, 506, ss(506), a);
+             Mini::desenhar(m, yaw + 1.0f, 410, 410, ss(506), b);
          }},
         {"4K", 2.5,
-         [](const Mini::Malha &m, float yaw, Mini::Imagem &a, Mini::Imagem &) { Mini::desenhar(m, yaw, 1012, 1012, 1, a); }},
+         [](const Mini::Malha &m, float yaw, Mini::Imagem &a, Mini::Imagem &) { Mini::desenhar(m, yaw, 1012, 1012, ss(1012), a); }},
+        {"parado 1440p", 2.0,
+         [](const Mini::Malha &m, float yaw, Mini::Imagem &a, Mini::Imagem &) { Mini::desenhar(m, yaw, 675, 675, ss(675), a); }},
+        {"deslize 4K", 3.0,
+         [](const Mini::Malha &m, float yaw, Mini::Imagem &a, Mini::Imagem &b) {
+             Mini::desenhar(m, yaw, 939, 939, ss(1012), a);
+             Mini::desenhar(m, yaw + 1.0f, 700, 700, ss(1012), b);
+         }},
+        {"lado 4K", 2.5,
+         [](const Mini::Malha &m, float yaw, Mini::Imagem &a, Mini::Imagem &) { Mini::desenhar(m, yaw, 628, 628, ss(1012), a); }},
     };
 
     Mini::Imagem a, b;

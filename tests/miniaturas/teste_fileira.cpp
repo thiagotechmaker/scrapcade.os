@@ -44,6 +44,19 @@ int main() {
     // da tela inteira sai do processador e o giro ocupava todos os nucleos)
     CHECK(!Fileira::gira(0, true)); CHECK(Fileira::gira(1, true)); CHECK(Fileira::gira(2, true));
     CHECK(!Fileira::gira(0, false)); CHECK(!Fileira::gira(1, false)); CHECK(!Fileira::gira(2, false));
+    // superamostra: o 2x2 vale para a fileira inteira, pelo tamanho do item do meio, so enquanto o do meio cabe em
+    // 1024 amostras de lado (1080p: 506 px); passando disso, e no tema 8 bits, 1. Nenhum item custa mais que o do meio
+    // em 1080p (em 1440p e nos lados em 4K custava ate 1,8 vez), e o deslize nao troca de suavizacao no caminho
+    CHECK(Fileira::superamostra(506, false) == 2);    // 1080p
+    CHECK(Fileira::superamostra(375, false) == 2);    // 1280x800
+    CHECK(Fileira::superamostra(675, false) == 1);    // 1440p
+    CHECK(Fileira::superamostra(1012, false) == 1);   // 4K
+    CHECK(Fileira::superamostra(506, true) == 1);     // 8 bits
+    {
+        bool limitado = true;
+        for (int S = 1; S <= 2000; S++) limitado = limitado && S * Fileira::superamostra(S, false) <= std::max(1024, S);
+        CHECK(limitado);
+    }
     // posicoes e angulos
     CHECK(perto(Fileira::escala(0), 1)); CHECK(perto(Fileira::escala(-3), 0.62f)); CHECK(perto(Fileira::brilho(1), 0.88f));
     CHECK(perto(Fileira::deslocX(1, 100, 1000), 91)); CHECK(perto(Fileira::deslocX(2, 100, 1000), 161));
