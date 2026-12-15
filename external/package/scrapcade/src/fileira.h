@@ -140,4 +140,11 @@ inline float yaw(float off, float segundosNoCentro, bool gira) {
 // nucleos (377% numa maquina virtual de 4 nucleos). Parado, ele fica no angulo de descanso, como no leve.
 inline bool gira(int desempenho, bool videoAcelerado) { return desempenho > 0 && videoAcelerado; }
 
+// Superamostragem das miniaturas (2 = 2x2 amostras por pixel, para suavizar as bordas), a mesma para a fileira inteira,
+// pelo tamanho do item do meio: 2 so enquanto o do meio cabe em 1024 amostras de lado (1080p: 506 px); passando disso,
+// e no tema 8 bits, 1. O custo cresce com (lado x ss)^2: assim nenhum item custa mais que o do meio em 1080p (com o
+// corte em 700 px por item, o do meio em 1440p e os dos lados em 4K custavam mais), e o deslize nao troca de
+// suavizacao no meio do caminho.
+inline int superamostra(int ladoMeio, bool pixel) { return (pixel || 2 * ladoMeio > 1024) ? 1 : 2; }
+
 }  // namespace Fileira
