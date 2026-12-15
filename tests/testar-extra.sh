@@ -14,6 +14,7 @@ usbpen() {   # pen drive de jogos (FAT32) com um jogo numa pasta e uma imagem pa
 for tentativa in 1 2; do   # o QEMU as vezes sai sozinho no inicio: uma segunda tentativa
   D=teste/x-pen.img; cp $I/disk.img $D; truncate -s 3G $D
   U=teste/x-usb.img; usbpen $U
+  W=http://127.0.0.1:18082   # porta propria: a parte principal pode rodar ao mesmo tempo
   ( sleep 30; senha; sleep 60
     k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
@@ -24,11 +25,16 @@ for tentativa in 1 2; do   # o QEMU as vezes sai sozinho no inicio: uma segunda 
     opt 23; k ret; sleep 3; k ret; sleep 4; k down; sleep 2; k ret; sleep 12; shot x_tema_proprio
     opt 0; k ret; sleep 3; k right; k ret; sleep 3; k m a r i a; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
     sleep 3; shot x_maria_fileira   # perfil novo: cai na fileira (o thiago continua em Todos os jogos)
+    # perfil novo: o nivel de desempenho e o que o menu mediu ao ligar (linha "desempenho N"), nao o Fraco de um perfil vazio
+    t=$(curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/scrapcade.log)")
+    m=$(printf '%s\n' "$t" | sed -n 's/.*scrapcade: desempenho \([0-9]\)\( (parado para teste)\)\{0,1\}$/\1/p' | tail -1)
+    p=$(printf '%s\n' "$t" | sed -n 's/.*scrapcade: desempenho \([0-9]\) no perfil.*/\1/p' | tail -1)
+    log "perfil novo: desempenho ${p:-?} (medido ${m:-?})"
     opt 0; k ret; sleep 3; shot x_perfis_dois
     k delete; sleep 2; shot x_perfil_confirma; k ret; sleep 4; shot x_perfil_apagado
     echo quit ) | timeout 700 $Q $EFI -drive file=$D,format=raw,if=virtio \
       -device qemu-xhci -drive if=none,id=pen,file=$U,format=raw -device usb-storage,drive=pen \
-      -nic user,model=e1000 > teste/q8.log 2>&1
+      -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18082-:8080 > teste/q8.log 2>&1
   log "pen drive: QEMU saiu com ${PIPESTATUS[1]} (tentativa $tentativa)"
   [ -f teste/z_x_nav_raiz.ppm ] && break
 done
