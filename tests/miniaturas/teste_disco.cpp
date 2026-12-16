@@ -91,17 +91,29 @@ int main() {
     Falso dvd; dvd.iso(0, "", "FILME", {{"VIDEO_TS/", ""}, {"AUDIO_TS/", ""}});
     i = reconhecer(umaFaixa(), dvd.ler()); CHECK(i.problema == "filme" && i.console.empty());
     Toc tp{{{1, false, 0}, {2, true, 3000}, {3, false, 90000}}, 120000};
-    Falso pce; pce.poe(3000, 0, PCE);
+    Falso pce; pce.poe(3000, 0, PCE); pce.poe(3016, 0, "");   // o setor 16 da faixa le, como num disco de verdade
     i = reconhecer(tp, pce.ler()); CHECK(i.console == "pcengine");
     Falso ge; ge.poe(0, 0, "x"); ge.poe(16, 8, "HACKER CD ROM SYSTEM");   // Games Express
     i = reconhecer(umaFaixa(), ge.ler()); CHECK(i.console == "pcengine");
     Falso extra; extra.iso(150000, "LINUX", "EXTRAS", {{"LEIAME.TXT;1", "x"}});
     i = reconhecer({{{1, false, 0}, {2, false, 20000}, {3, true, 150000}}, 160000}, extra.ler()); CHECK(i.problema == "musica");
-    Falso dc; dc.poe(11702, 0, "SEGA SEGAKATANA SEGA ENTERPRISES");
+    Falso dc; dc.poe(11702, 0, "SEGA SEGAKATANA SEGA ENTERPRISES"); dc.poe(11718, 0, "");
     i = reconhecer({{{1, false, 0}, {2, true, 11702}}, 20000}, dc.ler()); CHECK(i.console == "dreamcast");
     i = reconhecer(umaFaixa(), nada.ler()); CHECK(i.problema == "ilegivel");
     Falso pc; pc.iso(0, "LINUX", "DADOS", {{"LEIAME.TXT;1", "x"}});
     i = reconhecer(umaFaixa(), pc.ler()); CHECK(i.problema == "desconhecido");
+    // um setor que o reconhecimento precisa e que nao leu (disco riscado, leitor acordando) da "ilegivel", para a vigia
+    // tentar de novo, e nao um resultado pela metade: PlayStation sem codigo, PS2 como PlayStation, "desconhecido"
+    Falso r16; r16.poe(0, 0, "x");                                    // o setor 16 nao le
+    i = reconhecer(umaFaixa(), r16.ler()); CHECK(i.problema == "ilegivel" && i.marca.size() == 8);
+    Falso rraiz = ps1; rraiz.s.erase(18);                             // a raiz nao le
+    i = reconhecer(umaFaixa(), rraiz.ler()); CHECK(i.problema == "ilegivel" && i.console.empty());
+    Falso rcnf = ps2; rcnf.s.erase(19);                               // o SYSTEM.CNF do PS2 nao le
+    i = reconhecer(umaFaixa(), rcnf.ler()); CHECK(i.problema == "ilegivel" && i.console.empty() && i.codigo.empty());
+    Falso rp; rp.iso(0, "PLAYSTATION", "DOIS", {}); rp.poe(16, 156 + 10, Falso::le32(4096));   // raiz de 2 setores: o 2o nao le
+    i = reconhecer(umaFaixa(), rp.ler()); CHECK(i.problema == "ilegivel");
+    Falso dc2; dc2.iso(0, "", "DADOS", {{"LEIAME.TXT;1", "x"}});   // a outra faixa de dados (onde pode estar o Dreamcast) nao le
+    i = reconhecer({{{1, true, 0}, {2, true, 11702}}, 20000}, dc2.ler()); CHECK(i.problema == "ilegivel");
     // procurarNome
     std::istringstream idx("psx\tSCUS-94163\tFinal Fantasy VII (USA) (Disc 1)\npsx\tSLUS-00594\tJogo X (USA)\nsaturn\tMK-81009\tSonic Jam (USA)\n");
     CHECK(procurarNome(idx, "saturn", "MK-81009") == "Sonic Jam (USA)");
@@ -123,6 +135,16 @@ int main() {
     CHECK(tituloItem(f) == "Disco de PlayStation");
     f.nome = "Final Fantasy VII (USA) (Disc 2)"; CHECK(tituloItem(f) == "Final Fantasy VII"); CHECK(pastaSaves(f) == "Final Fantasy VII (USA)");
     f.nome = "Final Fantasy VII (USA) (Disc 1)"; CHECK(pastaSaves(f) == "Final Fantasy VII (USA)");
+    // os discos de um jogo dividem a pasta: o nome vai ate o primeiro "(Disc N)" ou "(Disc A)", e o que vem depois
+    // (o lado do jogo, a revisao) muda de disco para disco (nomes do indice)
+    f.nome = "Metal Gear Solid (Japan) (Disc 1) (Ichi)"; CHECK(pastaSaves(f) == "Metal Gear Solid (Japan)");
+    f.nome = "Metal Gear Solid (Japan) (Disc 2) (Ni)"; CHECK(pastaSaves(f) == "Metal Gear Solid (Japan)");
+    f.nome = "Syphon Filter 2 (Europe) (Disc 1) (Rev 1)"; CHECK(pastaSaves(f) == "Syphon Filter 2 (Europe)");
+    f.nome = "Gran Turismo 2 (Europe) (En,Fr,De,Es,It) (Disc 2) (Gran Turismo Mode)";
+    CHECK(pastaSaves(f) == "Gran Turismo 2 (Europe) (En,Fr,De,Es,It)");
+    f.nome = "Sister Princess 2 - Premium Fan Disc (Japan) (Disc B)";
+    CHECK(pastaSaves(f) == "Sister Princess 2 - Premium Fan Disc (Japan)");
+    f.nome = "Jogo (Disc Jockey) (USA)"; CHECK(pastaSaves(f) == "Jogo (Disc Jockey) (USA)");   // nao e numero de disco
     f.nome = "Policenauts: Pilot Disk (Japan)"; CHECK(pastaSaves(f) == "Policenauts_ Pilot Disk (Japan)");
     f.nome = "Jogo Teste."; CHECK(pastaSaves(f) == "Jogo Teste");
     f.nome = ""; f.codigo = "SLUS-00594"; CHECK(pastaSaves(f) == "SLUS-00594");
