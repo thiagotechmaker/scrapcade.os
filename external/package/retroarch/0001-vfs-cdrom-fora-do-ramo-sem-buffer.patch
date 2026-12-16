@@ -1,0 +1,38 @@
+From 2a1c14150a2445debe7d9004d5f5b3953ff2dbda Mon Sep 17 00:00:00 2001
+From: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 02:31:27 -0300
+Subject: [PATCH] vfs: cdrom:// fora do ramo sem buffer com FREQUENT_ACCESS
+
+Com HAVE_MMAP, uma leitura com RETRO_VFS_FILE_ACCESS_HINT_FREQUENT_ACCESS
+ia para o ramo sem buffer (open() e mmap) mesmo num cdrom://, que so abre
+pelo retro_vfs_file_open_cdrom do ramo com buffer: o open() procurava um
+arquivo "drive0.cue" e falhava. O Beetle Saturn abre o .cue e as faixas
+com essa dica pelo VFS do frontend, e por isso nao abria o leitor. O
+libretro-common mais novo ja so manda arquivo comum para o ramo sem
+buffer.
+
+Signed-off-by: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+---
+ libretro-common/vfs/vfs_implementation.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/libretro-common/vfs/vfs_implementation.c b/libretro-common/vfs/vfs_implementation.c
+index 5665bef..e301e05 100644
+--- a/libretro-common/vfs/vfs_implementation.c
++++ b/libretro-common/vfs/vfs_implementation.c
+@@ -395,7 +395,11 @@ libretro_vfs_implementation_file *retro_vfs_file_open_impl(
+       stream->orig_path = strdup(path);
+ 
+ #ifdef HAVE_MMAP
+-   if (stream->hints & RETRO_VFS_FILE_ACCESS_HINT_FREQUENT_ACCESS && mode == RETRO_VFS_FILE_ACCESS_READ)
++   /* cdrom:// so abre pelo proprio caminho, no ramo com buffer: no ramo sem
++    * buffer, o open() procuraria um arquivo "driveN.cue" */
++   if (     stream->hints & RETRO_VFS_FILE_ACCESS_HINT_FREQUENT_ACCESS
++         && mode == RETRO_VFS_FILE_ACCESS_READ
++         && stream->scheme != VFS_SCHEME_CDROM)
+       stream->hints |= RFILE_HINT_UNBUFFERED;
+    else
+ #endif
+-- 
+2.43.0
+

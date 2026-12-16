@@ -246,8 +246,8 @@ inline std::string procurarNome(std::istream &indice, const std::string &console
     return outro;
 }
 
-// O PS2 pelo leitor depende do experimento com o LRPS2 lendo o /dev/srN como .iso
-constexpr bool PS2_PELO_LEITOR = false;
+// O PS2 pelo leitor: o LRPS2 le o /dev/srN como .iso (o tos-jogar liga /tmp/tos-disco.iso a ele)
+constexpr bool PS2_PELO_LEITOR = true;
 
 // O nucleo que joga o console pelo leitor ("" se o console nao joga pelo leitor)
 inline std::string nucleo(const std::string &console) {

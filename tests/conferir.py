@@ -37,6 +37,10 @@ ESPERADO = [
     (r"disco leitor: psx pcsx_rearmed cdrom://drive\d\.cue", "CD/DVD: o tos-jogar abre o PCSX ReARMed pelo leitor"),
     (r"disco srm: Discos/SLUS-99999/drive\d\.srm", "CD/DVD: saves do disco direto na pasta do jogo"),
     (r"disco saves: SLUS-99999", "CD/DVD: pasta de saves do disco"),
+    (r"disco saturn leitor: saturn mednafen_saturn cdrom://drive\d\.cue", "CD/DVD: o tos-jogar abre o Beetle Saturn pelo leitor"),
+    (r"disco ps2 aviso: aviso Disco de PlayStation 2 no leitor", "CD/DVD: o disco de PS2 vai para a fileira"),
+    (r"disco ps2: (\(SYSTEM\.CNF\) Detected PS2 Disc = cdrom0:\\SLUS_999\.99;1|pulado)",
+     "CD/DVD: o LRPS2 abre o disco de PS2 pelo leitor (com BIOS_DO_USUARIO; sem ela, pulado)"),
 ]
 
 
