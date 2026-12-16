@@ -1,0 +1,4 @@
+psx	SCUS-94163	Final Fantasy VII (USA) (Disc 1)
+psx	SCUS-94164	Final Fantasy VII (USA) (Disc 2)
+psx	SCUS-94423	Ape Escape (USA)
+psx	SCUS-94423GH	Ape Escape (USA)

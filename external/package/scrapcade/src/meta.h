@@ -5,6 +5,7 @@
 // uma vez. Linha do .meta: chave \t nome \t ano \t empresa \t genero.
 #pragma once
 #include "catalogo.h"
+#include "disco.h"
 
 #include <cstdio>
 #include <fstream>
@@ -234,6 +235,21 @@ static bool fill(const std::vector<Game> &games, const volatile bool &stop) {
         any = true;
     }
     return any;
+}
+
+// ------------------------------------------------------------ disco no leitor (seriais.idx: console \t codigo \t nome)
+
+// Nome do jogo pelo codigo do disco, do indice tirado do libretro-database (sem rede), ou "".
+static std::string nomeDoDisco(const std::string &console, const std::string &codigo) {
+    if (console.empty() || codigo.empty()) return "";
+    gzFile z = gzopen((DATA + "/seriais.idx").c_str(), "rb");
+    if (!z) return "";
+    std::string tudo;
+    char buf[65536];
+    for (int n; (n = gzread(z, buf, sizeof buf)) > 0;) tudo.append(buf, size_t(n));
+    gzclose(z);
+    std::istringstream in(tudo);
+    return Disco::procurarNome(in, console, codigo);
 }
 
 }  // namespace Meta

@@ -1,0 +1,30 @@
+clrmamepro ( name "Sony - PlayStation" )
+
+game (
+	name "Final Fantasy VII (USA) (Disc 1)"
+	serial "SCUS-94163"
+	rom ( name "Final Fantasy VII (USA) (Disc 1).cue" size 1 crc 00000000 )
+)
+
+game (
+	name "Final Fantasy VII (USA) (Disc 2)"
+	serial "SCUS-94164"
+	rom ( name "Final Fantasy VII (USA) (Disc 2).cue" size 1 crc 00000000 )
+)
+
+game (
+	name "Jogo Sem Codigo (Brazil)"
+	rom ( name "Jogo Sem Codigo (Brazil).cue" size 1 crc 00000000 )
+)
+
+game (
+	name "Ape Escape (USA) (Rev 1)"
+	serial "scus-94423"
+	rom ( name "Ape Escape (USA) (Rev 1).cue" size 1 crc 00000000 )
+)
+
+game (
+	name "Ape Escape (USA)"
+	serial "SCUS-94423, SCUS-94423GH"
+	rom ( name "Ape Escape (USA).cue" size 1 crc 00000000 )
+)
