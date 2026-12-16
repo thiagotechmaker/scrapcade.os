@@ -4,6 +4,7 @@
 # tela com tests/referencias. Mostra so o resumo; as telas que mudaram vao para teste/falhas.png.
 #   bash tests/testar.sh --referencias   grava as telas desta rodada como as novas referencias
 #   PARTE=principal ou PARTE=extras: so metade (tests/testar-rapido.sh roda as duas juntas e confere no fim)
+#   PARTE=disco: so o bloco do leitor de CD e DVD (tests/testar-disco.sh, que tambem roda na parte principal)
 TOS=$(cd "$(dirname "$0")/.." && pwd); cd $TOS;
 export PATH=$TOS/output/x86_64/host/sbin:$TOS/output/x86_64/host/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 mkdir -p teste; I=output/x86_64/images; ISO=$(ls -t $I/*.iso | head -1)   # o .iso mais novo
@@ -83,7 +84,7 @@ up() { curl -g -s -m 30 -T "$1" "$W/$2" -o /dev/null -w "%{http_code}"; }
 enc() { python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$1"; }
 RO=$TOS/tests/roms
 [ "$PARTE" = tudo ] && rm -f teste/z_*.ppm   # nas metades, quem apaga e o testar-rapido.sh
-if [ "$PARTE" != extras ]; then
+if [ "$PARTE" = tudo ] || [ "$PARTE" = principal ]; then
 
 # ---------------------------------------------------------------- menu de boot e teste de memoria
 D=teste/t-bios.img; cp $I/disk.img $D; truncate -s 3G $D
@@ -249,7 +250,8 @@ D=teste/t-cpu.img; cp teste/t-sc.img $D
 ) | timeout 400 $Q0 $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080 > teste/q-cpu.log 2>&1
 log "fim: $(ls teste/z_*.ppm | wc -l) capturas"
 fi   # fim da parte principal
-[ "$PARTE" != principal ] && source "$TOS/tests/testar-extra.sh"   # pen drive, tema proprio, perfis, instalar no HD, atualizacao
+[ "$PARTE" = extras ] || source "$TOS/tests/testar-disco.sh"   # CD e DVD: com tudo, principal ou disco
+{ [ "$PARTE" = tudo ] || [ "$PARTE" = extras ]; } && source "$TOS/tests/testar-extra.sh"   # pen drive, tema proprio, perfis, instalar no HD, atualizacao
 [ "$PARTE" = tudo ] || exit 0   # as metades nao conferem: o testar-rapido.sh confere tudo junto
 if /usr/bin/python3 -c "import PIL" 2>/dev/null; then
   rm -f teste/aprovado

@@ -15,6 +15,8 @@
 #include "fileira.h"
 #include "miniaturas.h"
 #include "meta.h"
+#include "disco.h"
+#include "leitor.h"
 #include "capas.h"
 #include "cache.h"
 #include "organizar.h"
@@ -78,7 +80,7 @@ struct Perfil { std::string id, nome, hash; int avatar; };
 extern std::vector<Perfil> perfis;
 extern int perfilAtual;
 static void drawAvatar(const Perfil *p, int av, float x, float y, float s);
-static std::string emuNome(const Sys *s);
+static std::string emuNome(const Sys *s, const std::string &core = "");
 static bool servico(const std::string &nome, const char *padrao);
 static void redraw();
 static void ligarSSH();
@@ -952,6 +954,15 @@ static std::vector<std::string> colecoes() {
 static bool naColecao(const std::string &c, const Game &g) { return prefs.count("col|" + c + "|" + g.key()) > 0; }
 static std::vector<std::string> filters;
 static std::string filter = F_ALL;
+// Disco no leitor de CD/DVD (leitor.h e disco.h): o item "*disco:<console>" na frente da fileira e das listas do LB/RB
+static Leitor::Estado disco;          // o ultimo resultado da vigia do leitor
+static std::string idDisco;           // "*disco:<console>" com um disco jogavel no leitor, senao ""
+static Game discoJogo;                // o jogo do disco, como um jogo de arquivo (o titulo e a capa)
+static bool voltouDoDisco = false;    // o menu abriu na volta de um jogo do disco
+static bool discoDepois = false;      // ir para o Disco quando a tela inicial ficar na frente (tela de perfis do boot)
+static bool semTecla = true;          // ninguem apertou nada desde que o menu abriu
+// Tem o que jogar: algum jogo de arquivo ou um disco jogavel no leitor (a fileira vazia explica como mandar jogos)
+static bool temJogos() { return !all.empty() || !idDisco.empty(); }
 
 // Fileira de consoles (tela inicial do PC): um item para cada lista que o LB/RB percorre. O A abre os jogos do item.
 static bool naFileira = false;
@@ -1015,6 +1026,7 @@ static void buildFilters() {
         for (auto &g : all) if (g.sys == &s) { tem = true; break; }
         if (tem || vazios) filters.push_back(s.id);
     }
+    filters = Fileira::comDisco(filters, idDisco);   // o disco do leitor, quando ha, na frente de tudo
     if (std::find(filters.begin(), filters.end(), filter) == filters.end()) filter = F_ALL;
     geracaoListas++;
     if (naFileira) {   // a fileira mudou com ela na tela: fica no mesmo item, ou no vizinho da esquerda que continua
@@ -1029,6 +1041,7 @@ static void buildFilters() {
 static void pixelText(const std::string &txt, float cx, float cy, float units, uint32_t cor, float maxw);
 
 static std::string filterName(const std::string &id) {
+    if (Fileira::ehDisco(id)) return discoJogo.title;
     if (id == F_REC) return "Continuar jogando";
     if (id == F_FAV) return "Favoritos";
     if (id == F_TOP) return "Mais jogados";
@@ -1041,6 +1054,7 @@ static const int MAX_CONTINUAR = 12;   // "Continuar jogando" mostra no maximo 1
 
 // O jogo entra na lista id? (a mesma regra para o carrossel e para a contagem da fileira)
 static bool naLista(const Game &g, const std::string &id) {
+    if (Fileira::ehDisco(id)) return false;   // a lista do disco tem so o jogo do leitor (applyFilter)
     if (id == F_FAV && !isFav(g)) return false;
     if (id == F_TOP && plays(g) <= 0) return false;
     if (id == F_REC && quando(g) <= 0) return false;
@@ -1052,6 +1066,7 @@ static bool naLista(const Game &g, const std::string &id) {
 // Quantos jogos a lista id abre (embaixo do nome, e o brilho dos consoles vazios na fileira).
 // Guardado por lista ate as listas mudarem.
 static int contarLista(const std::string &id) {
+    if (Fileira::ehDisco(id)) return 1;   // o jogo do leitor
     static std::map<std::string, int> contas;
     static unsigned ger = ~0u;
     if (ger != geracaoListas) {
@@ -1073,6 +1088,7 @@ static void applyFilter(int keepIndex = -1) {
     view.clear();
     for (auto &g : all)
         if (naLista(g, filter)) view.push_back(g);
+    if (Fileira::ehDisco(filter)) view = {discoJogo};   // a lista do disco: so o jogo do leitor
     if (filter != F_TOP && filter != F_REC) {   // Ordenar jogos (painel): nome e a ordem de sempre
         int o = ordemAtual();
         if (o == 1) std::stable_sort(view.begin(), view.end(), [](const Game &a, const Game &b) {
@@ -1218,7 +1234,8 @@ static void titleBar(const Game *g, const std::string *itemFileira = nullptr) {
         std::string t = filterName(*itemFileira);
         if (theme == PIXEL) pixelText(T.tr(t), G.W / 2.0f, y + h * 0.36f, 13, 0xFFFFD34E, G.W - 32 * u);
         else T.draw(t, G.W / 2.0f, y + h * 0.36f, 13.5f, false, 0xFFFFFFFF, 1, G.W - 32 * u);
-        T.draw(Fileira::contagem(contarLista(*itemFileira)), G.W / 2.0f, y + h * 0.78f, 8.5f, false, 0xDDFFFFFF, 1);
+        std::string sub = Fileira::ehDisco(*itemFileira) ? "no leitor" : Fileira::contagem(contarLista(*itemFileira));
+        T.draw(sub, G.W / 2.0f, y + h * 0.78f, 8.5f, false, 0xDDFFFFFF, 1);
         return;
     }
     if (!g) return;
@@ -1242,6 +1259,7 @@ static void hintBar() {
                  "select", "sistema"},
         SEMPRE = {"lr", "escolher", "a", "jogar", "x", "favorito", "y", "detalhes", "lb rb", "filtrar", "select", "sistema"};
     std::vector<const char *> H = naFileira ? FILEIRA : inicioConsoles() ? LISTA : SEMPRE;
+    if (naFileira && Fileira::ehDisco(fid)) H[3] = "jogar";   // o A no Disco abre o jogo direto
     if (naFileira && Fileira::indice(filters, F_REC) < 0) H.erase(H.begin() + 6, H.begin() + 8);   // sem jogo para continuar
     float x = 12 * u, cy = y + h / 2, s = 15.5f * u, letra = 9.5f, vao = 13 * u;
     auto largura = [&] {   // a barra toda, com a letra e o vao de agora
@@ -1275,7 +1293,11 @@ static void hintBar() {
 
 static std::string toastMsg;
 static Uint32 toastUntil = 0;
-static void toast(const std::string &s, Uint32 ms = 2600) { toastMsg = s; toastUntil = SDL_GetTicks() + ms; }
+static void toast(const std::string &s, Uint32 ms = 2600) {
+    toastMsg = s;
+    toastUntil = SDL_GetTicks() + ms;
+    fprintf(stderr, "scrapcade: aviso %s\n", s.c_str());   // cada aviso vai para o registro (a bateria le)
+}
 
 static void drawToast() {
     if (toastMsg.empty() || SDL_GetTicks() > toastUntil) return;
@@ -1416,6 +1438,20 @@ static void mostrarMini(const MiniTex &m, float cx, float topo, int lado, float 
     SDL_RenderCopyF(G.r, m.t, &src, &dst);
 }
 
+// O Disco com capa: o cartao do carrossel no lugar da miniatura, cabendo no quadrado lado x lado do item, com a
+// proporcao da capa e o tom do lugar, sem giro e sem reflexo
+static void desenharCapaDisco(float cx, float topo, int lado, float brilho) {
+    SDL_Texture *t = card(discoJogo).t;
+    int tw = 0, th = 0;
+    if (!t || SDL_QueryTexture(t, nullptr, nullptr, &tw, &th) != 0 || tw <= 0 || th <= 0) return;
+    float esc = std::min(lado / float(tw), lado / float(th)), w = tw * esc, h = th * esc;
+    SDL_FRect d{cx - w / 2, topo + (lado - h) / 2, w, h};
+    Uint8 b = Uint8(std::lround(255 * std::min(1.0f, std::max(0.0f, brilho))));
+    SDL_SetTextureColorMod(t, b, b, b);
+    SDL_RenderCopyF(G.r, t, nullptr, &d);
+    SDL_SetTextureColorMod(t, 255, 255, 255);   // o mesmo cartao serve o carrossel
+}
+
 // Fileira de consoles: o fundo na cor do item (no deslize, misturando os dois vizinhos), as miniaturas e as barras.
 // Sem nenhum jogo, a explicacao de como mandar jogos fica no lugar das miniaturas.
 static void drawFileira() {
@@ -1440,7 +1476,7 @@ static void drawFileira() {
     } else {
         fpos = float(falvo);
     }
-    if (!fAnimando && giraAgora() && !all.empty()) fGiro += std::min<Uint32>(now - fGiroQuadro, 50) / 1000.0f;   // so conta girando
+    if (!fAnimando && giraAgora() && temJogos()) fGiro += std::min<Uint32>(now - fGiroQuadro, 50) / 1000.0f;   // so conta girando
     if (!Fileira::gira(desempenhoIdx(), videoAcelerado())) fGiro = 0;   // leve ou sem aceleracao: o do meio descansa
     fGiroQuadro = now;
     int n = int(filters.size());
@@ -1459,7 +1495,7 @@ static void drawFileira() {
         SDL_RenderCopy(G.r, b1, nullptr, nullptr);
         SDL_SetTextureAlphaMod(b1, 255);
     }
-    if (all.empty()) {
+    if (!temJogos()) {
         drawEmpty();
     } else if (n > 0) {   // as miniaturas, de longe para perto, como as capas no carrossel
         float S = std::floor(areaH() * 0.56f);
@@ -1492,6 +1528,10 @@ static void drawFileira() {
                 int lado;
                 lugar(off, lado, cx, topo);
                 if (cx + lado / 2.0f < 0 || cx - lado / 2.0f > G.W) continue;
+                if (Fileira::ehDisco(id) && showCovers && !coverOf(discoJogo).empty()) {   // o Disco com capa: a capa
+                    desenharCapaDisco(cx, topo, lado, Fileira::brilho(off));
+                    continue;
+                }
                 bool sel = a < 0.5f;   // o do meio: a borda do pedestal passa para o que chega na metade do deslize
                 float seg = fAnimando ? (i == fGiroIdx ? fGiroSai : 0) : (i == falvo ? fGiro : 0);
                 float yaw = Fileira::yaw(off, seg, true);
@@ -1663,7 +1703,7 @@ static const char *FONTES[] = {"Normal", "Grande", "Maior"};
 static int nivelFonte() { return std::max(0, std::min(2, atoi(prefs["fonte"].c_str()))); }
 static float escalaFonte() { return nivelFonte() == 2 ? 1.3f : nivelFonte() == 1 ? 1.15f : 1.0f; }
 
-static std::string emuNome(const Sys *s);
+static std::string emuNome(const Sys *s, const std::string &core);
 
 static std::string optLabel(int i) {
     switch (i) {
@@ -2086,7 +2126,7 @@ static std::string firstLine(const char *path, const char *key) {
 }
 
 static std::string coreEscolhido(const std::string &id);
-static std::string emuNome(const Sys *s);
+static std::string emuNome(const Sys *s, const std::string &core);
 static void openInfo() {
     struct utsname un;
     uname(&un);
@@ -4510,6 +4550,7 @@ static void nextFilter(int dir) {
 }
 
 static void toggleFav() {
+    if (Fileira::ehDisco(filter)) return;   // o jogo do disco nao vira favorito
     const Game *g = current();
     if (!g) return;
     std::string k = "fav|" + g->key();
@@ -4555,8 +4596,8 @@ static std::string coreEscolhido(const std::string &id) {
         if (pref == n.so && isFile("/usr/lib/libretro/" + pref + "_libretro.so")) return pref;
     return coreOf(id);
 }
-static std::string emuNome(const Sys *s) {
-    std::string esc = coreEscolhido(s->id);
+static std::string emuNome(const Sys *s, const std::string &core) {   // core vazio: o escolhido no painel
+    std::string esc = core.empty() ? coreEscolhido(s->id) : core;
     for (auto &n : nucleos(s->id))
         if (esc == n.so) { std::string t = n.nome; return t.substr(0, t.find(" (")); }
     return s->emu;
@@ -4579,7 +4620,8 @@ static void trocarNucleo(const Game *g) {
 static void play() {
     const Game *g = current();
     if (!g) return;
-    std::string core = coreEscolhido(g->sys->id);
+    const bool doDisco = Fileira::ehDisco(filter);   // o jogo do disco no leitor: o nucleo do disco, sem contar jogada
+    std::string core = doDisco ? Disco::nucleo(g->sys->id) : coreEscolhido(g->sys->id);
     // Ports (PortMaster: o jogo e um script), Half-Life (Xash3D), Xbox (xemu) e PS3 (RPCS3): sem nucleo do RetroArch
     const std::string &sid = g->sys->id;
     bool port = sid == "ports" || sid == "halflife" || sid == "xbox" || sid == "ps3";
@@ -4596,12 +4638,14 @@ static void play() {
     }
     lembrarLista();
     std::ofstream("/tmp/tos-lista") << filter;   // a volta do jogo abre esta lista (Todos: o arquivo vazio)
-    prefs["plays|" + g->key()] = std::to_string(plays(*g) + 1);
-    prefs["quando|" + g->key()] = std::to_string((long)time(nullptr));
-    prefs["ultimo"] = g->key();
-    savePrefs();
+    if (!doDisco) {   // o jogo do disco nao entra em "Continuar jogando" nem em "Mais jogados"
+        prefs["plays|" + g->key()] = std::to_string(plays(*g) + 1);
+        prefs["quando|" + g->key()] = std::to_string((long)time(nullptr));
+        prefs["ultimo"] = g->key();
+        savePrefs();
+    }
     float u = G.u;
-    std::string emu = port ? g->sys->emu : emuNome(g->sys);
+    std::string emu = port ? g->sys->emu : emuNome(g->sys, core);
     std::string aviso = avisoPesado(sid);
     for (Uint32 ini = SDL_GetTicks(); SDL_GetTicks() - ini < (aviso.empty() ? 1800u : 4000u);) {   // CARREGANDO andando; com aviso, 4 s para ler
         G.fillRect(0, 0, float(G.W), float(G.H), 0xFF101418);
@@ -4777,7 +4821,10 @@ static bool fileiraInput(Tecla t) {
     switch (t) {
     case Tecla::Lb: andarFileira(-5); return true;
     case Tecla::Rb: andarFileira(5); return true;
-    case Tecla::A: if (!all.empty()) abrirLista(fid); return true;
+    case Tecla::A:
+        if (Fileira::ehDisco(fid)) { filter = fid; applyFilter(); play(); }   // o Disco abre o jogo direto
+        else if (!all.empty()) abrirLista(fid);
+        return true;
     case Tecla::Start: startConsoles(); return true;
     case Tecla::Select: openSystem(); return true;
     case Tecla::B: case Tecla::X: case Tecla::Y: return true;   // nada na fileira
@@ -4803,15 +4850,36 @@ static bool algoPorCima() {
            hdStage || ctlStep >= 0 || profStage || tkOn;
 }
 
+// A tela inicial na frente, sem nada por cima: a fileira, ou o carrossel com a Tela inicial em "Todos os jogos"
+static bool telaInicialNaFrente() {
+    if (algoPorCima() || details || colOn || pmStage || energiaMenu) return false;
+    return naFileira || !inicioConsoles();
+}
+
+// A selecao vai para o Disco: na fileira, o mesmo deslize do LB/RB ate o primeiro item; no carrossel, a lista do disco
+static void irParaDiscoAgora() {
+    if (idDisco.empty()) return;
+    if (naFileira) {
+        int k = mod(falvo, int(filters.size()));
+        if (k) andarFileira(-k);
+    } else {
+        filter = idDisco;
+        applyFilter();
+        lastMove = SDL_GetTicks();
+    }
+}
+
 static volatile sig_atomic_t quit = 0;
 static void onSignal(int) { quit = 1; }
 
 // ------------------------------------------------------------------ trabalho de fundo (Capas.start do iChroma)
 
-static Uint32 EV_TOAST = 0, EV_META = 0, EV_ART = 0, EV_WEB = 0, EV_DESENHA = 0;
+static Uint32 EV_TOAST = 0, EV_META = 0, EV_ART = 0, EV_WEB = 0, EV_DESENHA = 0, EV_DISCO = 0;
 static volatile bool workStop = false;
 static std::mutex workMu;
 static std::string workMsg;
+static Game discoCapa;                // o jogo do disco para o worker procurar a capa (sob o workMu)
+static bool temDiscoCapa = false;
 
 static void post(Uint32 type) {
     SDL_Event e;
@@ -4853,7 +4921,12 @@ static void worker() {
         if (Meta::fill(games, workStop)) post(EV_META);
         if (Org::nowMs() >= netRetry && getenv("SCRAPCADE_OFFLINE") == nullptr) {
             try {
-                if (Capas::work(games, showBackdrop, workStop)) post(EV_ART);
+                std::vector<Game> comCapa = games;   // e o jogo do disco no leitor, quando ele tem nome
+                {
+                    std::lock_guard<std::mutex> l(workMu);
+                    if (temDiscoCapa) comCapa.push_back(discoCapa);
+                }
+                if (Capas::work(comCapa, showBackdrop, workStop)) post(EV_ART);
             } catch (Capas::NetError &) {
                 netRetry = Org::nowMs() + 60000;   // sem rede: tenta de novo em 1 minuto
                 post(EV_ART);                      // o que ja baixou aparece
@@ -4887,6 +4960,65 @@ static std::string signature(const std::vector<Game> &games) {
     std::string s;
     for (auto &g : games) s += g.key() + "\n";
     return s;
+}
+
+// Resultado novo da vigia do leitor: o aviso, o item Disco, a capa, as listas e a selecao, nesta ordem
+static void aplicarDisco(const Leitor::Estado &e) {
+    disco = e;
+    Disco::Aviso aviso{false, "", 0};
+    if (e.temDisco) {
+        // so no 64 bits: a mesma conta do play() (o 32 bits nao tem o nucleo do console)
+        bool soNo64 = sizeof(void *) == 4 && !isFile("/usr/lib/libretro/" + coreEscolhido(e.info.console) + "_libretro.so");
+        aviso = Disco::avaliar(
+            e.info, [](const std::string &n) { return isFile("/usr/lib/libretro/" + n + "_libretro.so"); }, soNo64);
+    }
+    const Sys *sys = Fileira::sistema(e.info.console);
+    bool jogavel = aviso.jogavel && sys;
+    idDisco = jogavel ? "*disco:" + e.info.console : "";
+    if (jogavel) {
+        std::string base = e.info.nome.empty() ? e.info.marca : e.info.nome;
+        discoJogo = {sys, "/userdata/system/discos/" + e.info.console, base + ".disco", base, Disco::tituloItem(e.info)};
+    }
+    {   // a capa: so com o nome do jogo (o indice de codigos achou)
+        std::lock_guard<std::mutex> l(workMu);
+        temDiscoCapa = jogavel && !e.info.nome.empty();
+        discoCapa = discoJogo;
+    }
+    std::string antes = filter;
+    buildFilters();
+    if (filter != antes || Fileira::ehDisco(filter)) applyFilter();
+    // disco novo: outro disco que o de /tmp/tos-disco (a volta de um jogo do disco nao avisa de novo)
+    bool novo = false;
+    if (e.temDisco) {
+        std::string marca;
+        {
+            std::ifstream in("/tmp/tos-disco");
+            std::getline(in, marca);
+        }
+        novo = marca != e.info.marca;
+        std::ofstream("/tmp/tos-disco") << e.info.marca << "\n";
+    } else if (e.bloco.empty()) {
+        remove("/tmp/tos-disco");
+    }
+    if (novo) {
+        toast(aviso.texto, aviso.ms);
+        protecaoOn = false;   // o disco acorda a protecao de tela, como um botao
+        ultimaTecla = SDL_GetTicks();
+    }
+    if (!idDisco.empty()) {
+        switch (Fileira::irParaDisco(novo, voltouDoDisco, telaInicialNaFrente(), semTecla)) {
+        case Fileira::IrDisco::Agora: irParaDiscoAgora(); break;
+        case Fileira::IrDisco::Depois: discoDepois = true; break;
+        case Fileira::IrDisco::Nao: break;
+        }
+    } else {
+        discoDepois = false;
+    }
+    if (e.temDisco || e.bloco.empty()) voltouDoDisco = false;   // ainda lendo: espera o resultado
+    auto campo = [](const std::string &t) { return t.empty() ? std::string("-") : t; };
+    std::string tipo = e.bloco.empty() ? "nenhum" : campo(e.info.console.empty() ? e.info.problema : e.info.console);
+    fprintf(stderr, "scrapcade: disco %s %s %s %s %s\n", campo(e.bloco).c_str(), campo(e.sg).c_str(), tipo.c_str(),
+            campo(e.info.codigo).c_str(), campo(e.info.nome).c_str());
 }
 
 int main() {
@@ -4963,6 +5095,7 @@ int main() {
         li.close();
         remove("/tmp/tos-lista");
         Fileira::Abertura ab = Fileira::aoAbrir(inicioConsoles(), existia, lista, filters);
+        voltouDoDisco = ab.disco;   // voltou de um jogo do disco: a selecao volta para ele quando a vigia o ler
         if (ab.fileira || !inicioConsoles()) {
             aplicarTelaInicial();
         } else {
@@ -4988,11 +5121,15 @@ int main() {
     }
     std::string sig = signature(scanGames());
     lastMove = SDL_GetTicks();
-    EV_TOAST = SDL_RegisterEvents(5);
+    EV_TOAST = SDL_RegisterEvents(6);
     EV_META = EV_TOAST + 1;
     EV_ART = EV_TOAST + 2;
     EV_WEB = EV_TOAST + 3;
     EV_DESENHA = EV_TOAST + 4;
+    EV_DISCO = EV_TOAST + 5;
+    // a vigia do leitor de CD/DVD, numa linha de execucao propria: so com os eventos registrados, para o primeiro
+    // resultado (que chega logo) nao se perder
+    Leitor::comecar(Meta::nomeDoDisco, [] { post(EV_DISCO); });
     Central::avisa = [] { post(EV_DESENHA); };   // so redesenha (a barra da central andou)
     std::thread work(worker);
     SDL_StartTextInput();
@@ -5014,6 +5151,7 @@ int main() {
             bool botao = e.type == SDL_KEYDOWN || e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_JOYBUTTONDOWN ||
                          (e.type == SDL_CONTROLLERAXISMOTION && abs(e.caxis.value) > 20000);
             if (botao) {
+                semTecla = false;   // alguem mexeu: um disco que entrar depois nao tira a pessoa de onde ela esta
                 ultimaTecla = SDL_GetTicks();
                 if (protecaoOn) { protecaoOn = false; continue; }   // acorda: o botao nao faz mais nada
                 // sons do menu: andar, escolher, voltar
@@ -5041,6 +5179,9 @@ int main() {
                 } else if (e.type == EV_ART) {
                     clearCards();
                     backdropKey = "\x01";   // recarrega o fundo do jogo selecionado
+                } else if (e.type == EV_DISCO) {   // a vigia do leitor tem resultado novo
+                    Leitor::Estado st;
+                    if (Leitor::novidade(st)) aplicarDisco(st);
                 }
                 break;
             case SDL_CONTROLLERDEVICEADDED:
@@ -5098,7 +5239,7 @@ int main() {
                 case SDLK_RIGHT: andar(1); break;
                 case SDLK_RETURN: case SDLK_SPACE: play(); break;
                 case SDLK_f: case SDLK_x: toggleFav(); break;   // X como no controle
-                case SDLK_d: details = !details; break;
+                case SDLK_d: if (!Fileira::ehDisco(filter)) details = !details; break;   // o jogo do disco nao tem detalhes
                 case SDLK_ESCAPE: case SDLK_BACKSPACE: details = false; break;
                 case SDLK_q: case SDLK_PAGEUP: nextFilter(-1); break;
                 case SDLK_e: case SDLK_PAGEDOWN: nextFilter(1); break;
@@ -5122,7 +5263,7 @@ int main() {
                 case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: andar(1); holdDir = 1; holdNext = SDL_GetTicks() + 380; break;
                 case SDL_CONTROLLER_BUTTON_A: play(); break;
                 case SDL_CONTROLLER_BUTTON_X: if (details && current()) trocarNucleo(current()); else toggleFav(); break;
-                case SDL_CONTROLLER_BUTTON_Y: details = !details; break;
+                case SDL_CONTROLLER_BUTTON_Y: if (!Fileira::ehDisco(filter)) details = !details; break;
                 case SDL_CONTROLLER_BUTTON_B: details = false; break;
                 case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: nextFilter(-1); break;
                 case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: nextFilter(1); break;
@@ -5208,6 +5349,11 @@ int main() {
             energiaMenu = energiaMenu ? 0 : 1;
             any = true;
         }
+        if (discoDepois && telaInicialNaFrente()) {   // o disco entrou com a tela de perfis aberta: agora vai para ele
+            irParaDiscoAgora();
+            discoDepois = false;
+            any = true;
+        }
         if (musicaAcabou.exchange(false)) tocarMusica();
         if (energiaMenu) any = true;
         // protecao de tela e desligar sozinho: so com o menu parado (jogando, o ScrapCade nem esta aberto)
@@ -5258,7 +5404,7 @@ int main() {
         if (ctlStep >= 0 || netStage == 2 || tkOn || profStage) any = true;
         if (barsDue) lastBars = now;
         // fileira deslizando, esmaecer ou miniatura girando: um quadro atras do outro, no maximo a cada 16 ms
-        bool seguido = (naFileira && fAnimando) || trocando() || (naFileira && giraAgora() && !all.empty());
+        bool seguido = (naFileira && fAnimando) || trocando() || (naFileira && giraAgora() && temJogos());
         static bool seguiaAntes = false;   // e mais um quadro quando para: o ultimo do esmaecer ainda tinha a tela de antes
         bool desenhar = any || animating || seguido || seguiaAntes || backdropFading || toastOn || mnow != minute || barsDue;
         seguiaAntes = seguido;

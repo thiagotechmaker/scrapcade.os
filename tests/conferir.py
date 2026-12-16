@@ -31,6 +31,9 @@ ESPERADO = [
     (r"cpu fileira \(medio\): [1-4]?\d%", "fileira no médio sem aceleração de vídeo: parada, abaixo de 50% do processador"),
     (r"cpu fileira \(leve\): [1-4]?\d%", "fileira no leve: parada, abaixo de 50% do processador"),
     (r"perfil novo: desempenho (\d) \(medido \1\)", "perfil novo: o nível que o menu mediu, não o Fraco"),
+    (r"disco aviso: aviso Disco de PlayStation no leitor", "CD/DVD: aviso ao pôr o disco"),
+    (r"disco filme: aviso DVD de filme no leitor", "CD/DVD: aviso do DVD de filme"),
+    (r"disco nome: /dev/sr0 /dev/sg\d+ psx SCUS-94163 Final Fantasy VII \(USA\) \(Disc 1\)", "CD/DVD: nome pelo índice de códigos"),
 ]
 
 
