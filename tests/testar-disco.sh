@@ -32,6 +32,7 @@ W=http://127.0.0.1:18080
   baixar Registros/retroarch.log > teste/disco-retroarch.log   # o registro do jogo do disco (para ler quando algo falhar)
   log "disco leitor: $(grep -o 'psx pcsx_rearmed cdrom://drive[0-9]\.cue' teste/disco-retroarch.log | head -1)"
   log "disco srm: $(grep -o 'Discos/SLUS-99999/drive[0-9]\.srm' teste/disco-retroarch.log | head -1)"   # direto na pasta do jogo
+  log "disco estado: $(grep -o 'Discos/SLUS-99999/[^"]*drive[0-9]\.state' teste/disco-retroarch.log | head -1)"   # o de cada disco
   # o codigo do SYSTEM.CNF lido pelo nucleo: na QEMU fica vazio (o PCSX nao le setores pelo leitor dela: "cdrom read
   # failed"); quem confere e o leitor de verdade
   log "disco cue: $(grep -o 'SLUS_\{0,1\}999\.\{0,1\}99' teste/disco-retroarch.log | head -1)"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # ScrapCade: abre o jogo no emulador certo, com a configuracao central, e volta para o ScrapCade.
-# Uso: tos-jogar <console> <arquivo do jogo ou /dev/srN> [núcleo] [pasta do jogo do disco]
+# Uso: tos-jogar <console> <arquivo do jogo ou /dev/srN> [núcleo] [pasta do jogo do disco] [marca do disco]
 export HOME=/userdata/system   # historico e favoritos do RetroArch ficam em SCRAP-DADOS
 SIS=$1
 ROM=$2
@@ -214,7 +214,9 @@ if [ -n "$CORE" ] && [ -f "$SO" ] && { [ -f "$ROM" ] || [ -b "$DISCO" ]; }; then
   SAVES="/userdata/saves/$SIS"
   [ -n "$PID" ] && [ "$PID" != 1 ] && SAVES="/userdata/saves/$SIS/perfil-$PID"
   [ -n "$DISCO" ] && SAVES="$SAVES/Discos/$(disco_pasta "$4")"   # jogo do disco: os saves numa pasta dele
-  mkdir -p "$SAVES"
+  ESTADOS=$SAVES   # jogo do disco: os estados (voltar de onde parou) numa pasta de cada disco do jogo
+  [ -n "$DISCO" ] && ESTADOS=$(disco_estados "$SAVES" "$5")
+  mkdir -p "$SAVES" "$ESTADOS"
   # jogo do disco: o PS2 (LRPS2) le o leitor como um .iso; os outros pelo cdrom://drive<D>.cue do RetroArch
   if [ -n "$DISCO" ]; then
     if [ "$SIS" = ps2 ]; then
@@ -222,7 +224,7 @@ if [ -n "$CORE" ] && [ -f "$SO" ] && { [ -f "$ROM" ] || [ -b "$DISCO" ]; }; then
     else
       SG=$(ls "/sys/block/${DISCO#/dev/}/device/scsi_generic" 2>/dev/null | head -1)
       if disco_digito "${SG#sg}"; then
-        disco_antes "$SAVES" "$DISCO_D"; ROM="cdrom://drive$DISCO_D.cue"
+        disco_antes "$SAVES" "$DISCO_D"; disco_antes "$ESTADOS" "$DISCO_D"; ROM="cdrom://drive$DISCO_D.cue"
       else
         echo "Esse disco não abriu: o leitor não aparece para o emulador." > /tmp/tos-nao-abriu
         /usr/bin/tos-carregando 5
@@ -232,10 +234,10 @@ if [ -n "$CORE" ] && [ -f "$SO" ] && { [ -f "$ROM" ] || [ -b "$DISCO" ]; }; then
   fi
   {
     echo "savefile_directory = \"$SAVES\""
-    echo "savestate_directory = \"$SAVES\""
+    echo "savestate_directory = \"$ESTADOS\""
   } > /tmp/tos-console.cfg
-  # jogo do disco: os saves direto na pasta do jogo, sem a pasta com o nome do nucleo que o RetroArch cria (o disco.sh
-  # troca os nomes drive<D>.* e disco.* ali)
+  # jogo do disco: os saves direto na pasta do jogo e os estados na do disco, sem a pasta com o nome do nucleo que o
+  # RetroArch cria (o disco.sh troca os nomes drive<D>.* e disco.* nas duas)
   [ -n "$DISCO" ] && printf 'sort_savefiles_enable = "false"\nsort_savestates_enable = "false"\nsort_savefiles_by_content_enable = "false"\nsort_savestates_by_content_enable = "false"\n' >> /tmp/tos-console.cfg
   EXTRA=/tmp/tos-console.cfg
   # o que foi escolhido no painel Sistema > JOGANDO (voltar de onde parou, filtro, proporcao, atraso, FPS)
@@ -304,8 +306,9 @@ if [ -n "$CORE" ] && [ -f "$SO" ] && { [ -f "$ROM" ] || [ -b "$DISCO" ]; }; then
     echo "== nao abriu com o GLideN64: tentando de novo com o desenho pelo processador (angrylion)" >> /userdata/system/logs/retroarch.log
     touch "$N64SW"; n64_software; abre
   fi
-  # jogo do disco: o save volta a ser disco.* (e o link do leitor acima do sg9 sai)
-  [ -n "$DISCO_D" ] && disco_depois "$SAVES" "$DISCO_D"; [ -n "$DISCO_LINK" ] && rm -f "$DISCO_LINK"
+  # jogo do disco: o save e o estado voltam a ser disco.* (e o link do leitor acima do sg9 sai)
+  [ -n "$DISCO_D" ] && { disco_depois "$SAVES" "$DISCO_D"; disco_depois "$ESTADOS" "$DISCO_D"; }
+  [ -n "$DISCO_LINK" ] && rm -f "$DISCO_LINK"
   # fechou em menos de 4 s: o jogo nao abriu (arquivo com defeito, versao errada, falta BIOS). Avisa o ScrapCade
   if [ $(( $(cut -d. -f1 /proc/uptime) - INICIO )) -lt 4 ] && [ ! -f /tmp/tos-saiu-forcado ]; then
     MOTIVO=$(grep -i "\[error\]" /userdata/system/logs/retroarch.log | tail -1 | sed 's/.*\[[Ee][Rr][Rr][Oo][Rr]\] *//; s/^\[[^]]*\] *//; s/\.*$//' | cut -c1-90)

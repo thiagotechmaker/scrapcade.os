@@ -12,6 +12,16 @@ disco_pasta() {
   esac
 }
 
+# Pasta dos estados (voltar de onde parou) de um disco, dentro da pasta do jogo: o save do cartao de memoria e um so
+# para todos os discos do jogo, mas o estado de um disco nao abre no outro. A marca vem do menu (8 digitos
+# hexadecimais, do indice de faixas); fora disso vira "sem-marca".
+disco_estados() {
+  case "$2" in
+    "" | *[!0-9a-f]*) echo "$1/estados/sem-marca" ;;
+    *) echo "$1/estados/$2" ;;
+  esac
+}
+
 # DISCO_D: o digito do cdrom://drive<D>.cue para o leitor sg<N>. De 0 a 9 e o proprio N. Acima de 9: o primeiro
 # digito de 9 a 0 sem $DEVS/sg<d>, com o link $DEVS/sg<d> -> $DEVS/sgN em DISCO_LINK (o tos-jogar apaga depois).
 # N vazio ou sem digito livre: sai com 1.

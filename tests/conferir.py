@@ -36,6 +36,7 @@ ESPERADO = [
     (r"disco nome: /dev/sr0 /dev/sg\d+ psx SCUS-94163 Final Fantasy VII \(USA\) \(Disc 1\)", "CD/DVD: nome pelo índice de códigos"),
     (r"disco leitor: psx pcsx_rearmed cdrom://drive\d\.cue", "CD/DVD: o tos-jogar abre o PCSX ReARMed pelo leitor"),
     (r"disco srm: Discos/SLUS-99999/drive\d\.srm", "CD/DVD: saves do disco direto na pasta do jogo"),
+    (r"disco estado: Discos/SLUS-99999/estados/[0-9a-f]{8}/drive\d\.state", "CD/DVD: o estado de cada disco na pasta dele"),
     (r"disco saves: SLUS-99999", "CD/DVD: pasta de saves do disco"),
     (r"disco saturn leitor: saturn mednafen_saturn cdrom://drive\d\.cue", "CD/DVD: o tos-jogar abre o Beetle Saturn pelo leitor"),
     (r"disco ps2 aviso: aviso Disco de PlayStation 2 no leitor", "CD/DVD: o disco de PS2 vai para a fileira"),
