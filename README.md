@@ -82,6 +82,24 @@ A cada versão, `tests/conferir-bibliotecas.py` confere que todo console tem emu
 
 </details>
 
+<details><summary>Ver como jogar do CD ou DVD</summary>
+
+Com um leitor de CD ou DVD no PC (interno ou USB), é só pôr o disco: o item **Disco** aparece na frente da fileira de consoles (e como primeira lista do LB/RB no carrossel), com o nome e a capa quando o jogo é conhecido, e o A abre o jogo direto do leitor. Os saves ficam em `saves/<console>/Discos/<jogo>` e voltam quando o mesmo disco volta.
+
+| Console | 64 bits | 32 bits |
+|---|---|---|
+| PlayStation, PC Engine CD, 3DO, Neo Geo CD | ✅ | ✅ |
+| Sega CD | ✅ | só por arquivo |
+| Saturn, PlayStation 2 | ✅ | — |
+
+- **Só por arquivo:** GameCube, Wii, Xbox, Dreamcast e PS3, porque o leitor comum de PC não lê o jogo desses discos.
+- **Sem música nem filme:** com um CD de música ou um DVD de filme, o menu avisa e não toca.
+- **Dois leitores:** vale o primeiro.
+- **Jogo de vários discos:** a troca é pelo menu do emulador (Select + X), no controle de disco: ejetar, trocar o disco no leitor e inserir.
+- **Testes:** ainda nenhum console foi testado com um leitor de verdade, nem a troca de disco. A bateria automática usa o leitor emulado do QEMU, com discos de teste sem jogo: ela confere o menu, os avisos, os saves e o emulador certo abrindo o leitor, mas esse leitor não deixa o RetroArch rodar o jogo. No PS2, que lê o leitor como arquivo, ela vai um passo além: com uma BIOS de PS2 de verdade, que fica fora do repositório, o emulador abre o disco e lê o código do jogo. Se você tem um leitor, conte na [issue #1](https://github.com/thiagotechmaker/scrapcade.os/issues/1) o que funcionou e o que não.
+
+</details>
+
 **Limitações:** Dreamcast, Saturn, PSP, Nintendo DS, PS2, PS3, Xbox, GameCube, Wii e 3DS só na versão de 64 bits; os seis últimos pedem um PC forte (o PS3 pede processador com SSE4.1 e de preferência 4 núcleos); Xbox 360 ainda não (o emulador não roda jogos no Linux); poucos ports do PortMaster rodam em PC; sem Secure Boot.
 
 ## Estrutura de pastas
@@ -119,4 +137,4 @@ A primeira compilação leva algumas horas; as seguintes, minutos. Mais em [docs
 
 ## Licença
 
-**GPLv3** (ver [LICENSE](LICENSE)). O kernel e cada programa incluído mantêm a licença dos seus autores ([docs/COMPOSICAO.md](docs/COMPOSICAO.md)); o hlsdk-portable segue a licença do Half-Life 1 SDK (distribuição só gratuita), e os dados do jogo não acompanham o sistema. Logotipos de consoles são dos seus donos e aparecem só para identificação.
+**GPLv3** (ver [LICENSE](LICENSE)). O kernel e cada programa incluído mantêm a licença dos seus autores ([docs/COMPOSICAO.md](docs/COMPOSICAO.md)); o hlsdk-portable segue a licença do Half-Life 1 SDK (distribuição só gratuita), e os dados do jogo não acompanham o sistema. O índice de códigos dos discos (`external/package/scrapcade/data/seriais.idx`) e o exemplo em `tests/seriais/` vêm do [libretro-database](https://github.com/libretro/libretro-database) e ficam, como ele, sob a [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.pt_BR). Logotipos de consoles são dos seus donos e aparecem só para identificação.
