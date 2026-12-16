@@ -6,6 +6,8 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+## [0.24.0-beta] - 2026-12-16
+
 ### Adicionado
 - Jogar do CD ou DVD físico: com o disco no leitor do PC (interno ou USB), o item Disco aparece na frente da fileira e do carrossel, com o nome e a capa quando o jogo é conhecido, e o A abre o jogo direto do leitor. Os saves ficam numa pasta por jogo (`saves/<console>/Discos/<jogo>`), com o voltar de onde parou separado por disco. Nas duas versões: PlayStation, PC Engine CD, 3DO e Neo Geo CD; só na de 64 bits: Sega CD, Saturn e PS2. CD de música, DVD de filme e os discos que o leitor do PC não lê (GameCube, Wii, Xbox, Dreamcast) ganham um aviso. Ainda sem teste num leitor de verdade.
 - O leitor de CD do PlayStation (PCSX ReARMed), desligado na v0.22.1, voltou, compilado direito.
