@@ -107,6 +107,13 @@ int main() {
     CHECK(procurarNome(idx, "saturn", "MK-81009") == "Sonic Jam (USA)");
     idx.clear(); idx.seekg(0); CHECK(procurarNome(idx, "psx", "slus-00594") == "Jogo X (USA)");
     idx.clear(); idx.seekg(0); CHECK(procurarNome(idx, "psx", "MK-81009").empty());
+    // Saturn e Sega CD da Sega dos EUA: o cabecalho tem "MK-81009" e o Redump guarda "81009"; o codigo exato vale primeiro
+    std::istringstream mk("saturn\t81009\tPanzer Dragoon (USA) (5S)\nsegacd\t4407\tSonic CD (Europe)\nsegacd\tMK-4407\tSonic CD (USA)\n");
+    CHECK(procurarNome(mk, "saturn", "MK-81009") == "Panzer Dragoon (USA) (5S)");
+    mk.clear(); mk.seekg(0); CHECK(procurarNome(mk, "segacd", "MK-4407") == "Sonic CD (USA)");
+    mk.clear(); mk.seekg(0); CHECK(procurarNome(mk, "segacd", "4407") == "Sonic CD (Europe)");
+    mk.clear(); mk.seekg(0); CHECK(procurarNome(mk, "saturn", "MK-81010").empty());
+    mk.clear(); mk.seekg(0); CHECK(procurarNome(mk, "psx", "MK-81009").empty());
     // nucleo
     CHECK(nucleo("psx") == "pcsx_rearmed"); CHECK(nucleo("segacd") == "genesis_plus_gx"); CHECK(nucleo("pcengine") == "mednafen_pce_fast");
     CHECK(nucleo("saturn") == "mednafen_saturn"); CHECK(nucleo("3do") == "opera"); CHECK(nucleo("neogeocd") == "neocd");
