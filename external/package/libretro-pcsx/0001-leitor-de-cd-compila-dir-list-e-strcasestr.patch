@@ -1,0 +1,31 @@
+From 9114ffe6f863080002c21c85178effe3c545d28a Mon Sep 17 00:00:00 2001
+From: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 22:16:19 -0300
+Subject: [PATCH] Makefile: leitor de CD compila dir_list e compat_strcasestr
+
+Com HAVE_PHYSICAL_CDROM=1, o cdrom.c do libretro-common (incluido pelo
+frontend/libretro-cdrom.c) chama dir_list_new e compat_strcasestr, mas o
+Makefile nao compilava lists/dir_list.c nem compat/compat_strcasestr.c.
+Num sistema ligado com "-z now", o nucleo inteiro deixava de abrir.
+
+Signed-off-by: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+---
+ Makefile | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Makefile b/Makefile
+index 2fee12c..8ec7000 100644
+--- a/Makefile
++++ b/Makefile
+@@ -441,6 +441,8 @@ OBJS += frontend/libretro-cdrom.o
+ OBJS += deps/libretro-common/lists/string_list.o
+ OBJS += deps/libretro-common/memmap/memalign.o
+ OBJS += deps/libretro-common/vfs/vfs_implementation_cdrom.o
++OBJS += deps/libretro-common/lists/dir_list.o
++OBJS += deps/libretro-common/compat/compat_strcasestr.o
+ CFLAGS += -DHAVE_CDROM
+ endif
+ ifeq "$(USE_LIBRETRO_VFS)" "1"
+-- 
+2.43.0
+
