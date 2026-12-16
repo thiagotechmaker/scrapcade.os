@@ -537,3 +537,17 @@ Nos jogos:	In the games:
    B: voltar para a fileira        LB / RB: outro console	   B: back to the row        LB / RB: other console
 No teclado: setas, Enter (A), Esc (B), F (favorito), D (detalhes),	On the keyboard: arrows, Enter (A), Esc (B), F (favorite), D (details),
 Q / E (LB / RB), C (Start), Tab (Sistema).	Q / E (LB / RB), C (Start), Tab (System).
+CD de música no leitor: o ScrapCade não toca CDs de música.	Music CD in the drive: ScrapCade doesn't play music CDs.
+DVD de filme no leitor: o ScrapCade não toca filmes.	Movie DVD in the drive: ScrapCade doesn't play movies.
+Não deu para ler esse disco. O leitor do PC não lê GameCube, Wii, Xbox nem Dreamcast: copie esses jogos como arquivo.	Couldn't read this disc. PC drives don't read GameCube, Wii, Xbox or Dreamcast: copy those games as files.
+Esse disco não é um jogo que o ScrapCade conhece.	This disc isn't a game ScrapCade knows.
+Disco de PlayStation	PlayStation disc
+Disco de PlayStation 2	PlayStation 2 disc
+Disco de Sega CD	Sega CD disc
+Disco de Sega Saturn	Sega Saturn disc
+Disco de 3DO	3DO disc
+Disco de Neo Geo CD	Neo Geo CD disc
+Disco de PC Engine	PC Engine disc
+Disco de Dreamcast	Dreamcast disc
+no leitor	in the drive
+por enquanto só por arquivo: copie o jogo para o ScrapCade.	is file only for now: copy the game to ScrapCade.

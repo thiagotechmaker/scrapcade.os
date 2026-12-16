@@ -1,0 +1,317 @@
+// ScrapCade - o disco no leitor do PC. Reconhece o console pelo indice de faixas e por alguns setores (quem chama
+// entrega os setores: este arquivo nao toca no leitor) e decide o nome do item, a pasta de saves e o aviso.
+// Sem SDL e sem nada do x86. Licenca: GPLv3. Testado no PC que compila por tests/miniaturas/teste_disco.cpp.
+#pragma once
+#include "catalogo.h"
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <istream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace Disco {
+
+using Setor = std::array<uint8_t, 2048>;
+using LerSetor = std::function<bool(uint32_t lba, Setor &s)>;   // false: o setor nao leu
+struct Faixa { int numero; bool dados; uint32_t inicio; };      // inicio: LBA
+struct Toc { std::vector<Faixa> faixas; uint32_t fim = 0; };    // fim: LBA do lead-out
+struct Info {
+    std::string console;    // "psx" "ps2" "segacd" "saturn" "3do" "neogeocd" "pcengine" "dreamcast"; "" se nao e jogo
+    std::string problema;   // "" (jogo), "musica", "filme", "ilegivel", "desconhecido"
+    std::string codigo, titulo, volume, marca, nome;   // nome: do indice de codigos (o vigia preenche)
+};
+struct Boot { bool ps2 = false; std::string codigo; };
+
+// O comeco da faixa de dados de um PC Engine CD: o aviso de direitos em japones, em Shift-JIS (o teste do Mednafen)
+inline const char MAGIA_PCE[] = "\x82\xB1\x82\xCC\x83\x76\x83\x8D\x83\x4F\x83\x89\x83\x80\x82\xCC"
+                                "\x92\x98\x8D\xEC\x8C\xA0\x82\xCD\x8A\x94\x8E\xAE\x89\xEF\x8E\xD0";
+
+inline bool comeca(const Setor &s, size_t pos, const char *m, size_t n) { return std::memcmp(s.data() + pos, m, n) == 0; }
+inline uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24; }
+inline std::string maiusculas(std::string t) {
+    for (char &c : t) c = char(std::toupper((unsigned char)c));
+    return t;
+}
+// sem os caracteres de "fora" nas duas pontas
+inline std::string aparar(const std::string &t, const std::string &fora) {
+    size_t a = t.find_first_not_of(fora);
+    if (a == std::string::npos) return "";
+    return t.substr(a, t.find_last_not_of(fora) - a + 1);
+}
+// texto de um cabecalho: sem espacos nem bytes zero nas pontas
+inline std::string texto(const Setor &s, size_t pos, size_t n) {
+    return aparar(std::string(reinterpret_cast<const char *>(s.data()) + pos, n), std::string(" \0", 2));
+}
+
+// SYSTEM.CNF de um disco da Sony: a linha BOOT2 (PS2) ou BOOT (PlayStation) e o codigo tirado do executavel
+// ("cdrom:\SLUS_005.94;1" vira "SLUS-00594"). O codigo so vale no formato AAAA-NNNNN.
+inline Boot lerSystemCnf(const std::string &txt) {
+    Boot b;
+    std::string valor;
+    bool achou = false;
+    std::istringstream in(txt);
+    std::string linha;
+    while (std::getline(in, linha)) {
+        size_t eq = linha.find('=');
+        if (eq == std::string::npos) continue;
+        std::string chave = maiusculas(aparar(linha.substr(0, eq), " \t\r"));
+        if (chave == "BOOT2") {
+            b.ps2 = true;
+            valor = linha.substr(eq + 1);
+            achou = true;
+            break;
+        }
+        if (chave == "BOOT" && !achou) {
+            valor = linha.substr(eq + 1);
+            achou = true;
+        }
+    }
+    if (!achou) return b;
+    std::string v = aparar(valor, " \t\r");
+    size_t barra = v.find_last_of("\\:");
+    if (barra != std::string::npos) v = v.substr(barra + 1);
+    size_t pv = v.find(';');
+    if (pv != std::string::npos) v = v.substr(0, pv);
+    std::string c;
+    for (char ch : v)
+        if (ch != '.') c += ch == '_' ? '-' : char(std::toupper((unsigned char)ch));
+    bool ok = c.size() == 10 && c[4] == '-';
+    for (int k = 0; ok && k < 4; k++) ok = std::isalpha((unsigned char)c[k]);
+    for (int k = 5; ok && k < 10; k++) ok = std::isdigit((unsigned char)c[k]);
+    if (ok) b.codigo = c;
+    return b;
+}
+
+// Marca do disco pelo indice de faixas (FNV-1a de 32 bits): separa dois discos sem codigo nem nome
+inline std::string marcaToc(const Toc &toc) {
+    uint32_t h = 2166136261u;
+    auto byte = [&h](uint8_t v) { h = (h ^ v) * 16777619u; };
+    auto quatro = [&byte](uint32_t v) { for (int k = 0; k < 4; k++) byte(uint8_t(v >> (8 * k))); };
+    for (const Faixa &f : toc.faixas) {
+        byte(uint8_t(f.numero));
+        byte(f.dados ? 1 : 0);
+        quatro(f.inicio);
+    }
+    quatro(toc.fim);
+    char s[9];
+    std::snprintf(s, sizeof s, "%08x", h);
+    return s;
+}
+
+// Uma entrada de pasta do ISO9660 (inicio em LBA do disco)
+struct Entrada { std::string nome; uint32_t inicio, tamanho; bool pasta; };
+// "SYSTEM.CNF;1" -> "SYSTEM.CNF": sem a versao, sem o ponto do fim e em maiusculas
+inline std::string nomeIso(std::string n) {
+    size_t pv = n.find(';');
+    if (pv != std::string::npos) n.erase(pv);
+    if (!n.empty() && n.back() == '.') n.pop_back();
+    return maiusculas(n);
+}
+// As entradas de uma pasta (no maximo 16 setores). false se o primeiro setor nao leu.
+inline bool lerPasta(const LerSetor &ler, uint32_t inicio, uint32_t tamanho, std::vector<Entrada> &saida) {
+    uint32_t n = std::min<uint32_t>((tamanho + 2047) / 2048, 16);
+    for (uint32_t k = 0; k < n; k++) {
+        Setor s;
+        if (!ler(inicio + k, s)) return k > 0;
+        size_t pos = 0;
+        while (pos + 34 <= s.size()) {
+            size_t tam = s[pos];
+            if (tam == 0) break;   // o resto do setor esta vazio: a pasta segue no proximo
+            size_t ln = s[pos + 32];
+            if (tam < 34 || pos + tam > s.size() || 33 + ln > tam) break;
+            saida.push_back({std::string(reinterpret_cast<const char *>(s.data()) + pos + 33, ln), le32(&s[pos + 2]),
+                             le32(&s[pos + 10]), (s[pos + 25] & 2) != 0});
+            pos += tam;
+        }
+    }
+    return n > 0;
+}
+inline const Entrada *achar(const std::vector<Entrada> &v, const std::string &nome, bool pasta) {
+    for (const Entrada &e : v)
+        if (e.pasta == pasta && nomeIso(e.nome) == nome) return &e;
+    return nullptr;
+}
+
+// Qual disco esta no leitor. As regras valem nesta ordem: sem faixa de dados e CD de musica; o setor 0 da primeira
+// faixa de dados (Sega CD, Saturn, 3DO); o ISO9660 (PlayStation e PS2 pelo SYSTEM.CNF, Neo Geo CD, DVD de filme);
+// PC Engine CD; Dreamcast; e por fim a primeira faixa de audio (CD Extra: musica com dados no fim).
+inline Info reconhecer(const Toc &toc, const LerSetor &ler) {
+    Info i;
+    i.marca = marcaToc(toc);
+    const Faixa *dados = nullptr;
+    for (const Faixa &f : toc.faixas)
+        if (f.dados) {
+            dados = &f;
+            break;
+        }
+    if (!dados) {
+        i.problema = "musica";
+        return i;
+    }
+    const uint32_t base = dados->inicio;
+    Setor s0;
+    if (!ler(base, s0)) {
+        i.problema = "ilegivel";
+        return i;
+    }
+    if (comeca(s0, 0, "SEGADISCSYSTEM  ", 16)) {
+        i.console = "segacd";
+        i.titulo = texto(s0, 0x150, 48);
+        if (i.titulo.empty()) i.titulo = texto(s0, 0x120, 48);
+        i.codigo = texto(s0, 0x183, 8);   // "GM MK-4407 -00" -> "MK-4407"
+        return i;
+    }
+    if (comeca(s0, 0, "SEGA SEGASATURN ", 16)) {
+        i.console = "saturn";
+        i.codigo = texto(s0, 0x20, 10);
+        i.titulo = texto(s0, 0x60, 112);
+        return i;
+    }
+    if (comeca(s0, 0, "\x01\x5A\x5A\x5A\x5A\x5A\x01", 7)) {
+        i.console = "3do";
+        i.volume = texto(s0, 0x28, 32);
+        return i;
+    }
+    Setor pvd;
+    const bool leu16 = ler(base + 16, pvd);
+    if (leu16 && pvd[0] == 1 && comeca(pvd, 1, "CD001", 5)) {
+        std::string sistema = texto(pvd, 8, 32);
+        i.volume = texto(pvd, 40, 32);
+        std::vector<Entrada> raiz;
+        bool leuRaiz = lerPasta(ler, le32(&pvd[156 + 2]), le32(&pvd[156 + 10]), raiz);
+        if (sistema == "PLAYSTATION") {
+            i.console = "psx";
+            const Entrada *cnf = leuRaiz ? achar(raiz, "SYSTEM.CNF", false) : nullptr;
+            Setor c;
+            if (cnf && ler(cnf->inicio, c)) {
+                Boot b = lerSystemCnf(std::string(reinterpret_cast<const char *>(c.data()),
+                                                  std::min<uint32_t>(cnf->tamanho, uint32_t(c.size()))));
+                if (b.ps2) i.console = "ps2";
+                i.codigo = b.codigo;
+            }
+            return i;
+        }
+        if (leuRaiz && achar(raiz, "IPL.TXT", false)) {
+            i.console = "neogeocd";
+            return i;
+        }
+        if (leuRaiz && achar(raiz, "VIDEO_TS", true)) {
+            i.problema = "filme";
+            return i;
+        }
+    }
+    if (comeca(s0, 0, MAGIA_PCE, 32) ||
+        (toc.faixas.front().dados && leu16 && comeca(pvd, 8, "HACKER CD ROM SYSTEM", 20))) {   // Games Express
+        i.console = "pcengine";
+        return i;
+    }
+    for (const Faixa &f : toc.faixas) {
+        if (!f.dados) continue;
+        Setor x = s0;
+        if (f.inicio != base && !ler(f.inicio, x)) continue;
+        if (comeca(x, 0, "SEGA SEGAKATANA ", 16)) {
+            i.console = "dreamcast";
+            return i;
+        }
+    }
+    i.problema = toc.faixas.front().dados ? "desconhecido" : "musica";
+    return i;
+}
+
+// Nome do jogo pelo codigo do disco. O indice tem linhas "console<TAB>CODIGO<TAB>nome"; vale a primeira que bate.
+inline std::string procurarNome(std::istream &indice, const std::string &console, const std::string &codigo) {
+    if (console.empty() || codigo.empty()) return "";
+    const std::string alvo = maiusculas(codigo);
+    std::string linha;
+    while (std::getline(indice, linha)) {
+        if (!linha.empty() && linha.back() == '\r') linha.pop_back();
+        size_t t1 = linha.find('\t');
+        if (t1 == std::string::npos || linha.compare(0, t1, console) != 0) continue;
+        size_t t2 = linha.find('\t', t1 + 1);
+        if (t2 == std::string::npos || maiusculas(linha.substr(t1 + 1, t2 - t1 - 1)) != alvo) continue;
+        return linha.substr(t2 + 1);
+    }
+    return "";
+}
+
+// O PS2 pelo leitor depende do experimento com o LRPS2 lendo o /dev/srN como .iso
+constexpr bool PS2_PELO_LEITOR = false;
+
+// O nucleo que joga o console pelo leitor ("" se o console nao joga pelo leitor)
+inline std::string nucleo(const std::string &console) {
+    if (console == "psx") return "pcsx_rearmed";
+    if (console == "segacd") return "genesis_plus_gx";
+    if (console == "pcengine") return "mednafen_pce_fast";
+    if (console == "saturn") return "mednafen_saturn";
+    if (console == "3do") return "opera";
+    if (console == "neogeocd") return "neocd";
+    if (console == "ps2" && PS2_PELO_LEITOR) return "pcsx2";
+    return "";
+}
+
+inline std::string nomeConsole(const std::string &id) {
+    for (const Sys &s : SYSTEMS)
+        if (s.id == id) return s.name;
+    return id;
+}
+
+// Texto do item na fileira: o nome do jogo ou "Disco de <console>"
+inline std::string tituloItem(const Info &i) {
+    if (!i.nome.empty()) return titleOf(i.nome);
+    return "Disco de " + nomeConsole(i.console);
+}
+
+// Pasta de saves do disco, valida no exFAT e sempre a mesma para o mesmo jogo. Os discos de um jogo ("(Disc 1)",
+// "(Disc 2)"...) dividem a pasta. Sem nome, o codigo; sem codigo, o volume e a marca do indice de faixas.
+inline std::string pastaSaves(const Info &i) {
+    std::string p = i.nome;
+    for (size_t de = 0, k; (k = p.find(" (Disc ", de)) != std::string::npos;) {
+        size_t g = k + 7;
+        while (g < p.size() && std::isdigit((unsigned char)p[g])) g++;
+        if (g > k + 7 && g < p.size() && p[g] == ')')
+            p.erase(k, g + 1 - k);
+        else
+            de = k + 1;
+    }
+    if (p.empty()) p = i.codigo;
+    if (p.empty()) p = i.volume.empty() ? "disco " + i.marca : i.volume + " " + i.marca;
+    for (char &c : p)
+        if ((unsigned char)c < 0x20 || std::strchr("\"*/:<>?\\|", c)) c = '_';
+    p = aparar(p, " .");
+    if (p.size() > 120) {
+        size_t n = 120;
+        while (n > 0 && ((unsigned char)p[n] & 0xC0) == 0x80) n--;   // nao parte um caractere UTF-8
+        p = aparar(p.substr(0, n), " .");
+    }
+    if (p.empty()) p = "disco " + i.marca;
+    return p;
+}
+
+struct Aviso { bool jogavel; std::string texto; uint32_t ms; };
+
+// O aviso de quando o disco entra e se ele vira item. temNucleo: o nucleo existe nesta versao.
+// soNo64: o console so existe no ScrapCade OS de 64 bits e este e o de 32.
+inline Aviso avaliar(const Info &i, const std::function<bool(const std::string &nucleo)> &temNucleo, bool soNo64) {
+    if (i.problema == "musica") return {false, "CD de música no leitor: o ScrapCade não toca CDs de música.", 6000};
+    if (i.problema == "filme") return {false, "DVD de filme no leitor: o ScrapCade não toca filmes.", 6000};
+    if (i.problema == "ilegivel")
+        return {false,
+                "Não deu para ler esse disco. O leitor do PC não lê GameCube, Wii, Xbox nem Dreamcast: copie esses "
+                "jogos como arquivo.",
+                6000};
+    if (!i.problema.empty() || i.console.empty())
+        return {false, "Esse disco não é um jogo que o ScrapCade conhece.", 6000};
+    const std::string n = nucleo(i.console);
+    if (!n.empty() && temNucleo(n)) return {true, tituloItem(i) + " no leitor", 4000};
+    const std::string c = "Disco de " + nomeConsole(i.console);
+    if (soNo64) return {false, c + " só roda no ScrapCade OS de 64 bits.", 6000};
+    return {false, c + " por enquanto só por arquivo: copie o jogo para o ScrapCade.", 6000};
+}
+
+}  // namespace Disco
