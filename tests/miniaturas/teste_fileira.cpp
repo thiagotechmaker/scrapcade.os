@@ -65,5 +65,25 @@ int main() {
     CHECK(perto(Fileira::yaw(2, 5, true), -0.5f));  CHECK(perto(Fileira::yaw(0, 0, true), 0.6f));
     CHECK(perto(Fileira::yaw(0, 2, true), 2.0f));   CHECK(perto(Fileira::yaw(0, 2, false), 0.6f));
     CHECK(perto(Fileira::yaw(0.5f, 0, false), 0.05f));
+    // disco: o item *disco:<console> na frente da fileira
+    using V = std::vector<std::string>;
+    CHECK(Fileira::ehDisco("*disco:psx")); CHECK(!Fileira::ehDisco("")); CHECK(!Fileira::ehDisco("psx"));
+    CHECK(Fileira::consoleDoDisco("*disco:segacd") == "segacd");
+    CHECK(Fileira::comDisco({"", "nes"}, "*disco:psx") == V({"*disco:psx", "", "nes"}));
+    CHECK(Fileira::comDisco({"*disco:psx", "", "nes"}, "") == V({"", "nes"}));
+    CHECK(Fileira::comDisco({"*disco:psx", "", "nes"}, "*disco:saturn") == V({"*disco:saturn", "", "nes"}));
+    CHECK(Fileira::forma("*disco:psx") == Forma::Disco); CHECK(Fileira::cor("*disco:psx") == 0xFF7D8494);
+    CHECK(Fileira::cor("*disco:saturn") == 0xFF3A3F8F); CHECK(Fileira::consoles({"*disco:psx", "", "nes"}) == 1);
+    CHECK(Fileira::manterSelecao({"*disco:psx", "", "nes"}, {"", "nes"}, "*disco:psx") == 0);
+    CHECK(Fileira::manterSelecao({"", "nes"}, {"*disco:psx", "", "nes"}, "nes") == 2);
+    a = Fileira::aoAbrir(true, true, "*disco:psx", {"", "snes"});  CHECK(a.fileira && a.lista == "" && a.disco);
+    a = Fileira::aoAbrir(false, true, "*disco:psx", {"", "snes"}); CHECK(!a.fileira && a.lista == "" && a.disco);
+    a = Fileira::aoAbrir(true, true, "snes", {"", "snes"});        CHECK(!a.disco);
+    using Fileira::IrDisco;
+    CHECK(Fileira::irParaDisco(true, false, true, false) == IrDisco::Agora);
+    CHECK(Fileira::irParaDisco(false, true, true, false) == IrDisco::Agora);    // voltou de um jogo do disco
+    CHECK(Fileira::irParaDisco(true, false, false, true) == IrDisco::Depois);   // tela de perfis do boot
+    CHECK(Fileira::irParaDisco(true, false, false, false) == IrDisco::Nao);     // painel aberto pela pessoa
+    CHECK(Fileira::irParaDisco(false, false, true, true) == IrDisco::Nao);      // o mesmo disco de antes
     return falhas != 0;
 }

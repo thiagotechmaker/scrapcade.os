@@ -3,7 +3,8 @@
 // Testado no PC que compila por tests/miniaturas/teste_fileira.cpp.
 //
 // Os itens sao os ids das listas que o LB/RB percorre: "" e Todos, "*rec" Continuar jogando, "*fav" Favoritos,
-// "*top" Mais jogados, "*col:<nome>" uma colecao e os outros sao consoles (o id do catalogo).
+// "*top" Mais jogados, "*col:<nome>" uma colecao, "*disco:<console>" o disco do leitor (sempre o primeiro) e os
+// outros sao consoles (o id do catalogo).
 #pragma once
 #include "catalogo.h"
 #include <algorithm>
@@ -24,6 +25,17 @@ constexpr float BRILHO_VAZIO = 0.55f;  // console que aparece na fileira sem nen
 inline int indice(const std::vector<std::string> &v, const std::string &id) {
     auto it = std::find(v.begin(), v.end(), id);
     return it == v.end() ? -1 : int(it - v.begin());
+}
+
+// O disco do leitor: o item "*disco:<console>", o primeiro da fileira enquanto o disco esta no leitor.
+inline bool ehDisco(const std::string &id) { return id.rfind("*disco:", 0) == 0; }
+inline std::string consoleDoDisco(const std::string &id) { return ehDisco(id) ? id.substr(7) : ""; }
+
+// A fileira sem o item de disco que houver e, com idDisco nao vazio, com ele na frente.
+inline std::vector<std::string> comDisco(std::vector<std::string> itens, const std::string &idDisco) {
+    itens.erase(std::remove_if(itens.begin(), itens.end(), ehDisco), itens.end());
+    if (!idDisco.empty()) itens.insert(itens.begin(), idDisco);
+    return itens;
 }
 
 // A fileira mudou com ela na tela: a selecao fica no mesmo item; se ele sumiu, no primeiro vizinho da esquerda
@@ -62,15 +74,28 @@ inline int jogoInicial(const std::vector<std::string> &chaves, const std::string
 
 // O que o menu mostra ao abrir. marcador: a lista de onde o ultimo jogo foi aberto ("" e Todos), gravado ao abrir
 // o jogo e apagado quando ele fecha. Com "Todos os jogos" na Tela inicial, sempre a lista Todos, como ate a v0.22.
+// Jogo do disco ("*disco:<console>"): a fileira na Tela inicial de consoles, ou Todos no carrossel, com disco = true.
 struct Abertura {
     bool fileira;
     std::string lista;
+    bool disco = false;   // o ultimo jogo aberto foi o do leitor
 };
 inline Abertura aoAbrir(bool consoles, bool temMarcador, const std::string &marcador,
                         const std::vector<std::string> &itens) {
+    if (temMarcador && ehDisco(marcador)) return {consoles, "", true};
     if (!consoles) return {false, ""};
     if (!temMarcador) return {true, ""};
     return {false, indice(itens, marcador) >= 0 ? marcador : ""};
+}
+
+// Disco novo no leitor, ou a volta de um jogo do disco: a selecao vai para o item do disco agora, com a tela inicial
+// na frente; depois, se ninguem apertou nada desde que o menu abriu (a tela de perfis do boot); senao, fica onde a
+// pessoa esta (um painel que ela abriu).
+enum class IrDisco { Agora, Depois, Nao };
+inline IrDisco irParaDisco(bool discoNovo, bool voltouDoDisco, bool telaInicialNaFrente, bool semTeclaAinda) {
+    if (!discoNovo && !voltouDoDisco) return IrDisco::Nao;
+    if (telaInicialNaFrente) return IrDisco::Agora;
+    return semTeclaAinda ? IrDisco::Depois : IrDisco::Nao;
 }
 
 // Texto embaixo do nome do item (o menu traduz pelo en.txt).
@@ -102,6 +127,7 @@ inline Forma forma(const std::string &id) {
     if (id == "*fav") return Forma::Favoritos;
     if (id == "*top") return Forma::MaisJogados;
     if (id.rfind("*col:", 0) == 0) return Forma::Colecao;
+    if (ehDisco(id)) return Forma::Disco;
     const Sys *s = sistema(id);
     return s ? s->forma : Forma::Cartucho;
 }
@@ -112,7 +138,7 @@ inline uint32_t cor(const std::string &id) {
     if (id == "*fav") return 0xFFFFC83D;
     if (id == "*top") return 0xFFF0782A;
     if (id.rfind("*col:", 0) == 0) return COR_COLECAO;
-    const Sys *s = sistema(id);
+    const Sys *s = sistema(ehDisco(id) ? consoleDoDisco(id) : id);   // o disco tem a cor do console dele
     return s ? s->color : COR_COLECAO;
 }
 
