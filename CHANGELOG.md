@@ -6,6 +6,15 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+### Adicionado
+- Jogar do CD ou DVD físico: com o disco no leitor do PC (interno ou USB), o item Disco aparece na frente da fileira e do carrossel, com o nome e a capa quando o jogo é conhecido, e o A abre o jogo direto do leitor. Os saves ficam numa pasta por jogo (`saves/<console>/Discos/<jogo>`). Nas duas versões: PlayStation, PC Engine CD, 3DO e Neo Geo CD; só na de 64 bits: Sega CD, Saturn e PS2. CD de música, DVD de filme e os discos que o leitor do PC não lê (GameCube, Wii, Xbox, Dreamcast) ganham um aviso. Ainda sem teste num leitor de verdade.
+- O leitor de CD do PlayStation (PCSX ReARMed), desligado na v0.22.1, voltou, compilado direito.
+- O nome do jogo do disco vem de um índice de códigos gerado do libretro-database (CC BY-SA 4.0), para PlayStation, PS2, Saturn e Sega CD.
+
+### Mudado
+- O kernel ganhou o SCSI genérico (`/dev/sg*`), por onde o RetroArch lê o disco.
+- RetroArch: o Saturn agora abre o disco do leitor (o pedido de leitura rápida do Beetle Saturn mandava o `cdrom://` por um caminho que não abre o leitor).
+
 ## [0.23.0-beta] - 2026-12-15
 
 ### Adicionado
