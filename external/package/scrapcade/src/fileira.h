@@ -58,11 +58,13 @@ inline int pular(int atual, int n, int total) {
     return r < 0 ? r + total : r;
 }
 
-// Item da fileira ao ligar: o console do ultimo jogo aberto (o que vem antes da primeira "/"), ou o primeiro.
+// Item da fileira ao ligar: o console do ultimo jogo aberto (o que vem antes da primeira "/"), ou Todos.
 inline int inicial(const std::vector<std::string> &itens, const std::string &ultimoJogo) {
+    const int todos = std::max(indice(itens, ""), 0);   // Todos: com o Disco na frente, nao e mais o 0
     size_t b = ultimoJogo.find('/');
-    if (b == std::string::npos) return 0;
-    return std::max(indice(itens, ultimoJogo.substr(0, b)), 0);
+    if (b == std::string::npos) return todos;
+    const int i = indice(itens, ultimoJogo.substr(0, b));
+    return i >= 0 ? i : todos;
 }
 
 // Jogo que fica no meio ao abrir uma lista: o lembrado dela, senao o ultimo aberto, senao o primeiro.

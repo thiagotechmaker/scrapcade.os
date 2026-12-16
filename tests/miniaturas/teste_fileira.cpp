@@ -76,6 +76,10 @@ int main() {
     CHECK(Fileira::cor("*disco:saturn") == 0xFF3A3F8F); CHECK(Fileira::consoles({"*disco:psx", "", "nes"}) == 1);
     CHECK(Fileira::manterSelecao({"*disco:psx", "", "nes"}, {"", "nes"}, "*disco:psx") == 0);
     CHECK(Fileira::manterSelecao({"", "nes"}, {"*disco:psx", "", "nes"}, "nes") == 2);
+    // Tela inicial com o Disco na frente: sem ultimo jogo (ou com o console dele fora da fileira) e Todos, nao o 0
+    CHECK(Fileira::inicial({"*disco:psx", "", "nes"}, "") == 1);
+    CHECK(Fileira::inicial({"*disco:psx", "", "nes"}, "snes/Corrida.sfc") == 1);
+    CHECK(Fileira::inicial({"*disco:psx", "", "nes"}, "nes/Aventura.nes") == 2);
     a = Fileira::aoAbrir(true, true, "*disco:psx", {"", "snes"});  CHECK(a.fileira && a.lista == "" && a.disco);
     a = Fileira::aoAbrir(false, true, "*disco:psx", {"", "snes"}); CHECK(!a.fileira && a.lista == "" && a.disco);
     a = Fileira::aoAbrir(true, true, "snes", {"", "snes"});        CHECK(!a.disco);
