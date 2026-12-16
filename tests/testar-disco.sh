@@ -22,6 +22,13 @@ W=http://127.0.0.1:18080
   echo "change ide1-cd0 $TOS/teste/disco-psx.iso"; sleep 10; shot disco_entrou      # Disco na frente, selecionado
   log "disco aviso: $(baixar Registros/scrapcade.log | grep -o 'aviso Disco de PlayStation no leitor' | tail -1)"
   k ret; sleep 30; echo "sendkey esc 1000"; sleep 75; shot disco_voltou            # A abre direto; a volta fica no Disco
+  baixar Registros/retroarch.log > teste/disco-retroarch.log   # o registro do jogo do disco (para ler quando algo falhar)
+  log "disco leitor: $(grep -o 'psx pcsx_rearmed cdrom://drive[0-9]\.cue' teste/disco-retroarch.log | head -1)"
+  log "disco srm: $(grep -o 'Discos/SLUS-99999/drive[0-9]\.srm' teste/disco-retroarch.log | head -1)"   # direto na pasta do jogo
+  # o codigo do SYSTEM.CNF lido pelo nucleo: na QEMU fica vazio (ela entrega setores de CD de PC, Mode 1, e o PCSX le
+  # como PlayStation, Mode 2: 8 bytes fora do lugar); quem confere e o leitor de verdade (Tarefa 9)
+  log "disco cue: $(grep -o 'SLUS_\{0,1\}999\.\{0,1\}99' teste/disco-retroarch.log | head -1)"
+  log "disco saves: $(curl -s -m 10 "$W/fs/lista?p=$(enc saves/psx/Discos)" | grep -o 'SLUS-99999' | head -1)"
   k right; sleep 2; k ret; sleep 3; k q; sleep 3; shot disco_lista                  # Todos; LB: a lista do disco
   echo "eject -f ide1-cd0"; sleep 8; shot disco_saiu_lista                          # o carrossel volta para Todos
   k esc; sleep 3; shot disco_saiu                                                   # fileira sem o Disco
