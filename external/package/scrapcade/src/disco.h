@@ -113,12 +113,13 @@ inline std::string nomeIso(std::string n) {
     if (!n.empty() && n.back() == '.') n.pop_back();
     return maiusculas(n);
 }
-// As entradas de uma pasta (no maximo 16 setores). false se o primeiro setor nao leu.
+// As entradas de uma pasta (no maximo 16 setores). false se algum setor nao leu: a pasta pela metade esconderia um
+// arquivo que esta no disco.
 inline bool lerPasta(const LerSetor &ler, uint32_t inicio, uint32_t tamanho, std::vector<Entrada> &saida) {
     uint32_t n = std::min<uint32_t>((tamanho + 2047) / 2048, 16);
     for (uint32_t k = 0; k < n; k++) {
         Setor s;
-        if (!ler(inicio + k, s)) return k > 0;
+        if (!ler(inicio + k, s)) return false;
         size_t pos = 0;
         while (pos + 34 <= s.size()) {
             size_t tam = s[pos];
@@ -140,10 +141,18 @@ inline const Entrada *achar(const std::vector<Entrada> &v, const std::string &no
 
 // Qual disco esta no leitor. As regras valem nesta ordem: sem faixa de dados e CD de musica; o setor 0 da primeira
 // faixa de dados (Sega CD, Saturn, 3DO); o ISO9660 (PlayStation e PS2 pelo SYSTEM.CNF, Neo Geo CD, DVD de filme);
-// PC Engine CD; Dreamcast; e por fim a primeira faixa de audio (CD Extra: musica com dados no fim).
+// PC Engine CD; Dreamcast; e por fim a primeira faixa de audio (CD Extra: musica com dados no fim). Um setor que as
+// regras precisam e que nao leu (disco riscado, leitor acordando) da "ilegivel", para o vigia tentar de novo, e nao
+// um resultado pela metade (o PS2 como PlayStation, o PlayStation sem codigo).
 inline Info reconhecer(const Toc &toc, const LerSetor &ler) {
     Info i;
     i.marca = marcaToc(toc);
+    auto ilegivel = [&i] {
+        Info r;
+        r.marca = i.marca;
+        r.problema = "ilegivel";
+        return r;
+    };
     const Faixa *dados = nullptr;
     for (const Faixa &f : toc.faixas)
         if (f.dados) {
@@ -156,10 +165,7 @@ inline Info reconhecer(const Toc &toc, const LerSetor &ler) {
     }
     const uint32_t base = dados->inicio;
     Setor s0;
-    if (!ler(base, s0)) {
-        i.problema = "ilegivel";
-        return i;
-    }
+    if (!ler(base, s0)) return ilegivel();
     if (comeca(s0, 0, "SEGADISCSYSTEM  ", 16)) {
         i.console = "segacd";
         i.titulo = texto(s0, 0x150, 48);
@@ -179,17 +185,17 @@ inline Info reconhecer(const Toc &toc, const LerSetor &ler) {
         return i;
     }
     Setor pvd;
-    const bool leu16 = ler(base + 16, pvd);
-    if (leu16 && pvd[0] == 1 && comeca(pvd, 1, "CD001", 5)) {
+    if (!ler(base + 16, pvd)) return ilegivel();   // toda faixa de dados tem o setor 16 (a menor tem 300 setores)
+    if (pvd[0] == 1 && comeca(pvd, 1, "CD001", 5)) {
         std::string sistema = texto(pvd, 8, 32);
         i.volume = texto(pvd, 40, 32);
         std::vector<Entrada> raiz;
-        bool leuRaiz = lerPasta(ler, le32(&pvd[156 + 2]), le32(&pvd[156 + 10]), raiz);
+        if (!lerPasta(ler, le32(&pvd[156 + 2]), le32(&pvd[156 + 10]), raiz)) return ilegivel();
         if (sistema == "PLAYSTATION") {
             i.console = "psx";
-            const Entrada *cnf = leuRaiz ? achar(raiz, "SYSTEM.CNF", false) : nullptr;
-            Setor c;
-            if (cnf && ler(cnf->inicio, c)) {
+            if (const Entrada *cnf = achar(raiz, "SYSTEM.CNF", false)) {
+                Setor c;
+                if (!ler(cnf->inicio, c)) return ilegivel();   // sem o SYSTEM.CNF o PS2 passaria por PlayStation
                 Boot b = lerSystemCnf(std::string(reinterpret_cast<const char *>(c.data()),
                                                   std::min<uint32_t>(cnf->tamanho, uint32_t(c.size()))));
                 if (b.ps2) i.console = "ps2";
@@ -197,24 +203,24 @@ inline Info reconhecer(const Toc &toc, const LerSetor &ler) {
             }
             return i;
         }
-        if (leuRaiz && achar(raiz, "IPL.TXT", false)) {
+        if (achar(raiz, "IPL.TXT", false)) {
             i.console = "neogeocd";
             return i;
         }
-        if (leuRaiz && achar(raiz, "VIDEO_TS", true)) {
+        if (achar(raiz, "VIDEO_TS", true)) {
             i.problema = "filme";
             return i;
         }
     }
     if (comeca(s0, 0, MAGIA_PCE, 32) ||
-        (toc.faixas.front().dados && leu16 && comeca(pvd, 8, "HACKER CD ROM SYSTEM", 20))) {   // Games Express
+        (toc.faixas.front().dados && comeca(pvd, 8, "HACKER CD ROM SYSTEM", 20))) {   // Games Express
         i.console = "pcengine";
         return i;
     }
     for (const Faixa &f : toc.faixas) {
         if (!f.dados) continue;
         Setor x = s0;
-        if (f.inicio != base && !ler(f.inicio, x)) continue;
+        if (f.inicio != base && !ler(f.inicio, x)) return ilegivel();
         if (comeca(x, 0, "SEGA SEGAKATANA ", 16)) {
             i.console = "dreamcast";
             return i;
@@ -273,17 +279,19 @@ inline std::string tituloItem(const Info &i) {
     return "Disco de " + nomeConsole(i.console);
 }
 
-// Pasta de saves do disco, valida no exFAT e sempre a mesma para o mesmo jogo. Os discos de um jogo ("(Disc 1)",
-// "(Disc 2)"...) dividem a pasta. Sem nome, o codigo; sem codigo, o volume e a marca do indice de faixas.
+// Pasta de saves do disco, valida no exFAT e sempre a mesma para o mesmo jogo. Os discos de um jogo dividem a pasta:
+// o nome vai ate o primeiro "(Disc 1)", "(Disc 2)", "(Disc A)"..., porque o que vem depois (o lado do jogo, a
+// revisao) muda de um disco para o outro. Sem nome, o codigo; sem codigo, o volume e a marca do indice de faixas.
 inline std::string pastaSaves(const Info &i) {
     std::string p = i.nome;
-    for (size_t de = 0, k; (k = p.find(" (Disc ", de)) != std::string::npos;) {
-        size_t g = k + 7;
-        while (g < p.size() && std::isdigit((unsigned char)p[g])) g++;
-        if (g > k + 7 && g < p.size() && p[g] == ')')
-            p.erase(k, g + 1 - k);
-        else
-            de = k + 1;
+    for (size_t k = p.find(" (Disc "); k != std::string::npos; k = p.find(" (Disc ", k + 1)) {
+        size_t g = k + 7, f = g;
+        while (f < p.size() && std::isdigit((unsigned char)p[f])) f++;
+        if (f == g && f < p.size() && std::isalpha((unsigned char)p[f])) f++;   // "(Disc A)": uma letra so
+        if (f > g && f < p.size() && p[f] == ')') {
+            p.erase(k);
+            break;
+        }
     }
     if (p.empty()) p = i.codigo;
     if (p.empty()) p = i.volume.empty() ? "disco " + i.marca : i.volume + " " + i.marca;
