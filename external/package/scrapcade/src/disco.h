@@ -225,19 +225,25 @@ inline Info reconhecer(const Toc &toc, const LerSetor &ler) {
 }
 
 // Nome do jogo pelo codigo do disco. O indice tem linhas "console<TAB>CODIGO<TAB>nome"; vale a primeira que bate.
+// No Saturn e no Sega CD da Sega dos EUA, o cabecalho tem "MK-81009" e o Redump guarda "81009": sem o codigo
+// exato no indice, vale o codigo sem o "MK-".
 inline std::string procurarNome(std::istream &indice, const std::string &console, const std::string &codigo) {
     if (console.empty() || codigo.empty()) return "";
     const std::string alvo = maiusculas(codigo);
-    std::string linha;
+    std::string semMk;
+    if ((console == "saturn" || console == "segacd") && alvo.compare(0, 3, "MK-") == 0) semMk = alvo.substr(3);
+    std::string linha, outro;
     while (std::getline(indice, linha)) {
         if (!linha.empty() && linha.back() == '\r') linha.pop_back();
         size_t t1 = linha.find('\t');
         if (t1 == std::string::npos || linha.compare(0, t1, console) != 0) continue;
         size_t t2 = linha.find('\t', t1 + 1);
-        if (t2 == std::string::npos || maiusculas(linha.substr(t1 + 1, t2 - t1 - 1)) != alvo) continue;
-        return linha.substr(t2 + 1);
+        if (t2 == std::string::npos) continue;
+        const std::string c = maiusculas(linha.substr(t1 + 1, t2 - t1 - 1));
+        if (c == alvo) return linha.substr(t2 + 1);
+        if (!semMk.empty() && outro.empty() && c == semMk) outro = linha.substr(t2 + 1);
     }
-    return "";
+    return outro;
 }
 
 // O PS2 pelo leitor depende do experimento com o LRPS2 lendo o /dev/srN como .iso
