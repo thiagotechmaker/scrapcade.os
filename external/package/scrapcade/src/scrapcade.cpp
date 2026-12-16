@@ -4589,6 +4589,7 @@ static std::string coreOf(const std::string &id) {
 }
 
 static std::string launchSys, launchRom, launchCore;   // jogo que abre quando a tela fecha
+static std::string launchPasta;   // jogo do disco: a pasta dos saves dele (o 4o argumento do tos-jogar)
 
 static std::string coreEscolhido(const std::string &id) {
     std::string pref = prefs["core|" + id];
@@ -4664,8 +4665,9 @@ static void play() {
     }
     pararMusica();
     launchSys = g->sys->id;
-    launchRom = g->dir + "/" + g->file;
+    launchRom = doDisco ? disco.bloco : g->dir + "/" + g->file;   // o jogo do disco: o leitor (/dev/srN)
     launchCore = core;
+    launchPasta = doDisco ? Disco::pastaSaves(disco.info) : "";
     restartMenu = true;   // o laco principal solta a tela e o tos-jogar abre o emulador
 }
 
@@ -5427,7 +5429,8 @@ int main() {
         SDL_Quit();
         if (!launchRom.empty()) {
             fprintf(stderr, "scrapcade: abrindo %s (%s)\n", launchRom.c_str(), launchSys.c_str());
-            execl("/usr/bin/tos-jogar", "tos-jogar", launchSys.c_str(), launchRom.c_str(), launchCore.c_str(), (char *)nullptr);
+            execl("/usr/bin/tos-jogar", "tos-jogar", launchSys.c_str(), launchRom.c_str(), launchCore.c_str(),
+                  launchPasta.c_str(), (char *)nullptr);
         }
         fprintf(stderr, "scrapcade: reabrindo com o motor %s\n", prefs["engine"].c_str());
         execl("/proc/self/exe", "scrapcade", (char *)nullptr);

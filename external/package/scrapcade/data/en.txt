@@ -541,6 +541,7 @@ CD de música no leitor: o ScrapCade não toca CDs de música.	Music CD in the d
 DVD de filme no leitor: o ScrapCade não toca filmes.	Movie DVD in the drive: ScrapCade doesn't play movies.
 Não deu para ler esse disco. O leitor do PC não lê GameCube, Wii, Xbox nem Dreamcast: copie esses jogos como arquivo.	Couldn't read this disc. PC drives don't read GameCube, Wii, Xbox or Dreamcast: copy those games as files.
 Esse disco não é um jogo que o ScrapCade conhece.	This disc isn't a game ScrapCade knows.
+Esse disco não abriu: o leitor não aparece para o emulador.	This disc didn't open: the drive isn't visible to the emulator.
 Disco de PlayStation	PlayStation disc
 Disco de PlayStation 2	PlayStation 2 disc
 Disco de Sega CD	Sega CD disc
