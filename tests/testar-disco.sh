@@ -18,6 +18,7 @@ python3 -I tests/disco-falso.py teste/disco-psx-nome.iso psx SCUS-94163    # no 
 python3 -I tests/disco-falso.py teste/disco-filme.iso filme
 python3 -I tests/disco-falso.py teste/disco-saturn.iso saturn MK-99999    # Saturn: so a abertura do disco (sem BIOS)
 python3 -I tests/disco-falso.py teste/disco-ps2.iso ps2 SLUS-99999        # PS2: o LRPS2 le o SYSTEM.CNF pelo leitor
+head -c 131072 /dev/zero > teste/disco-cartao.srm                          # um cartao de memoria de PlayStation vazio
 D=teste/t-disco.img; cp $I/disk.img $D; truncate -s 3G $D
 W=http://127.0.0.1:18080
 (
@@ -28,7 +29,13 @@ W=http://127.0.0.1:18080
   sleep 20; shot disco_vazio                                                       # leitor vazio: a fileira de sempre
   echo "change ide1-cd0 $TOS/teste/disco-psx.iso"; sleep 10; shot disco_entrou      # Disco na frente, selecionado
   log "disco aviso: $(baixar Registros/scrapcade.log | grep -o 'aviso Disco de PlayStation no leitor' | tail -1)"
+  # um disco.srm na pasta do jogo do disco: durante o jogo ele vira drive<D>.srm, e na volta, disco.srm de novo
+  pasta saves psx; pasta saves/psx Discos; pasta saves/psx/Discos SLUS-99999
+  log "disco cartao: $(up teste/disco-cartao.srm "fs/enviar?a=$(enc saves/psx/Discos/SLUS-99999)&n=disco.srm")"
   k ret; sleep 30; echo "sendkey esc 1000"; sleep 75; shot disco_voltou            # A abre direto; a volta fica no Disco
+  # a volta: o disco vem do guardado em /tmp (sem ler os setores de novo) e a fileira ja abre no Disco, sem deslizar
+  log "disco volta: $(baixar Registros/scrapcade.log | grep -o -E 'disco lembrado /dev/sr0|fileira direto no Disco' | tail -2 | tr '\n' ' ')"
+  log "disco saves de volta: [$(curl -s -m 10 "$W/fs/lista?p=$(enc saves/psx/Discos/SLUS-99999)" | grep -o -E '(disco|drive[0-9])\.srm' | sort -u | tr '\n' ' ' | sed 's/ $//')]"
   baixar Registros/retroarch.log > teste/disco-retroarch.log   # o registro do jogo do disco (para ler quando algo falhar)
   log "disco leitor: $(grep -o 'psx pcsx_rearmed cdrom://drive[0-9]\.cue' teste/disco-retroarch.log | head -1)"
   log "disco srm: $(grep -o 'Discos/SLUS-99999/drive[0-9]\.srm' teste/disco-retroarch.log | head -1)"   # direto na pasta do jogo
