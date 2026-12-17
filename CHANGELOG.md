@@ -6,6 +6,8 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+## [0.24.1-beta] - 2026-12-16
+
 ### Mudado
 - CD e DVD: na volta de um jogo do disco, o menu não lê o disco de novo. Ele usa o que já tinha lido (guardado até o disco sair do leitor ou o PC desligar), e a fileira já abre no Disco, sem deslizar até ele. Um disco que o leitor não consegue ler (riscado, de GameCube ou de Wii) também não é tentado de novo a cada volta: antes eram 3 tentativas, uns 6 segundos de barulho no leitor.
 - A bateria automática agora confere a volta do jogo do disco: o disco lembrado sem nova leitura, a fileira direto no Disco e o save do cartão de memória voltando a se chamar `disco.srm` na pasta do jogo.
