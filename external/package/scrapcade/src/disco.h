@@ -279,6 +279,33 @@ inline std::string tituloItem(const Info &i) {
     return "Disco de " + nomeConsole(i.console);
 }
 
+// Cada byte que nao forma UTF-8 valido (solto, longo demais, metade de um par, fora do Unicode, cortado) vira "_"
+inline std::string utf8Valido(const std::string &t) {
+    std::string r;
+    for (size_t k = 0; k < t.size();) {
+        const unsigned char c = (unsigned char)t[k];
+        size_t n = 0;
+        unsigned char lo = 0x80, hi = 0xBF;   // limites do segundo byte
+        if (c < 0x80) n = 1;
+        else if (c >= 0xC2 && c <= 0xDF) n = 2;
+        else if (c >= 0xE0 && c <= 0xEF) n = 3, lo = c == 0xE0 ? 0xA0 : 0x80, hi = c == 0xED ? 0x9F : 0xBF;
+        else if (c >= 0xF0 && c <= 0xF4) n = 4, lo = c == 0xF0 ? 0x90 : 0x80, hi = c == 0xF4 ? 0x8F : 0xBF;
+        bool ok = n > 0 && k + n <= t.size();
+        for (size_t j = 1; ok && j < n; j++) {
+            const unsigned char d = (unsigned char)t[k + j];
+            ok = j == 1 ? d >= lo && d <= hi : d >= 0x80 && d <= 0xBF;
+        }
+        if (ok) {
+            r.append(t, k, n);
+            k += n;
+        } else {
+            r += '_';
+            k++;
+        }
+    }
+    return r;
+}
+
 // Pasta de saves do disco, valida no exFAT e sempre a mesma para o mesmo jogo. Os discos de um jogo dividem a pasta:
 // o nome vai ate o primeiro "(Disc 1)", "(Disc 2)", "(Disc A)"..., porque o que vem depois (o lado do jogo, a
 // revisao) muda de um disco para o outro. Sem nome, o codigo; sem codigo, o volume e a marca do indice de faixas.
@@ -295,6 +322,7 @@ inline std::string pastaSaves(const Info &i) {
     }
     if (p.empty()) p = i.codigo;
     if (p.empty()) p = i.volume.empty() ? "disco " + i.marca : i.volume + " " + i.marca;
+    p = utf8Valido(p);   // o volume e o codigo vem crus do cabecalho do disco
     for (char &c : p)
         if ((unsigned char)c < 0x20 || std::strchr("\"*/:<>?\\|", c)) c = '_';
     p = aparar(p, " .");

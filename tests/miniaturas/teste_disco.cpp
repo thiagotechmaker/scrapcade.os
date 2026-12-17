@@ -152,6 +152,14 @@ int main() {
     f.volume = ""; CHECK(pastaSaves(f) == "disco 1a2b3c4d");
     f.nome = "a"; for (int k = 0; k < 150; k++) f.nome += "ç";   // 301 bytes: o corte cai no meio de um ç
     std::string p = pastaSaves(f); CHECK(p.size() == 119 && (unsigned char)p.back() == 0xA7);
+    // o volume e o codigo vem crus do cabecalho do disco: cada byte que nao forma UTF-8 valido vira "_" (o mkdir no
+    // exFAT recusa o nome com ele); o UTF-8 de verdade fica como esta
+    f.nome = ""; f.volume = "JOGO\xE9X"; CHECK(pastaSaves(f) == "JOGO_X 1a2b3c4d");   // Latin-1
+    f.volume = "A\x80" "B\xC0\xAF" "C\xED\xA0\x80" "D\xF5\x80" "E\xF0\x9F\x8E";   // solto, longo demais, metade de um par, fora do Unicode, cortado
+    CHECK(pastaSaves(f) == "A_B__C___D__E___ 1a2b3c4d");
+    f.volume = "Pok\xC3\xA9mon \xE2\x80\x94 \xF0\x9F\x8E\xAE"; CHECK(pastaSaves(f) == "Pok\xC3\xA9mon \xE2\x80\x94 \xF0\x9F\x8E\xAE 1a2b3c4d");
+    f.volume = ""; f.codigo = "T-\xFF" "1"; CHECK(pastaSaves(f) == "T-_1");
+    f.codigo = "";
     // avaliar
     auto tudo = [](const std::string &) { return true; };
     auto semGpgx = [](const std::string &n) { return n != "genesis_plus_gx"; };
