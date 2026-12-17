@@ -34,6 +34,7 @@ ESPERADO = [
     (r"disco aviso: aviso Disco de PlayStation no leitor", "CD/DVD: aviso ao pôr o disco"),
     (r"disco filme: aviso DVD de filme no leitor", "CD/DVD: aviso do DVD de filme"),
     (r"disco nome: /dev/sr0 /dev/sg\d+ psx SCUS-94163 Final Fantasy VII \(USA\) \(Disc 1\)", "CD/DVD: nome pelo índice de códigos"),
+    (r"disco numero: aviso Disco 1 de Final Fantasy VII no leitor", "CD/DVD: o número do disco no aviso, num jogo de vários discos"),
     (r"disco leitor: psx pcsx_rearmed cdrom://drive\d\.cue", "CD/DVD: o tos-jogar abre o PCSX ReARMed pelo leitor"),
     (r"disco srm: Discos/SLUS-99999/drive\d\.srm", "CD/DVD: saves do disco direto na pasta do jogo"),
     (r"disco estado: Discos/SLUS-99999/estados/[0-9a-f]{8}/drive\d\.state", "CD/DVD: o estado de cada disco na pasta dele"),
