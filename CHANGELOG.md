@@ -6,6 +6,10 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+### Mudado
+- CD e DVD: num jogo de vários discos, o menu mostra qual disco está no leitor. O aviso diz "Disco 2 de Final Fantasy VII no leitor", e na fileira aparece "disco 2 no leitor" embaixo do nome. Antes os discos de um jogo apareciam iguais, porque o nome perdia o "(Disc 2)".
+- A bateria automática agora confere o número no aviso, com um disco de teste que se apresenta como o disco 1 de Final Fantasy VII.
+
 ## [0.24.1-beta] - 2026-12-16
 
 ### Mudado
