@@ -114,7 +114,7 @@ static const Set *arcadeSet(const std::string &zipBase) {
     std::lock_guard<std::mutex> l(mu);
     if (!fbneoLoaded) {
         fbneoLoaded = true;
-        gzFile z = gzopen((DATA + "/fbneo.idx").c_str(), "rb");
+        gzFile z = gzopen((DATA + "/fbneo.idx").c_str(), "rbe");
         if (z) {
             char buf[1024];
             while (gzgets(z, buf, sizeof buf)) {
@@ -186,7 +186,7 @@ static std::string romCrc(const std::string &path) {
 // Linha "CRC nome\tano\tempresa\tgenero" do indice, sem o CRC.
 static std::string lookup(const std::string &id, const std::string &crc) {
     if (crc.empty()) return "";
-    gzFile z = gzopen((DATA + "/crc/" + id + ".idx").c_str(), "rb");
+    gzFile z = gzopen((DATA + "/crc/" + id + ".idx").c_str(), "rbe");
     if (!z) return "";
     char buf[1024];
     std::string out;
@@ -242,7 +242,7 @@ static bool fill(const std::vector<Game> &games, const volatile bool &stop) {
 // Nome do jogo pelo codigo do disco, do indice tirado do libretro-database (sem rede), ou "".
 static std::string nomeDoDisco(const std::string &console, const std::string &codigo) {
     if (console.empty() || codigo.empty()) return "";
-    gzFile z = gzopen((DATA + "/seriais.idx").c_str(), "rb");
+    gzFile z = gzopen((DATA + "/seriais.idx").c_str(), "rbe");
     if (!z) return "";
     std::string tudo;
     char buf[65536];
