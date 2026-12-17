@@ -270,7 +270,6 @@ Jogos que os autores liberaram de graça: pode baixar, jogar e passar adiante.	G
 - já tem	- already have it
 A baixa da fonte oficial e confere antes de colocar no console.	A downloads from the official source and checks it before adding it to the console.
 O arquivo	The file
-Jogos grátis	Free games
 baixar	download
 Coloque um pen drive para guardar a cópia dos saves.	Plug in a USB stick to store the saves backup.
 Copiando os saves para o pen drive...	Copying the saves to the USB stick...
