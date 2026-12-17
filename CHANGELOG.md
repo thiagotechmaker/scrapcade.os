@@ -6,6 +6,15 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+### Mudado
+- CD e DVD: na volta de um jogo do disco, o menu não lê o disco de novo. Ele usa o que já tinha lido (guardado até o disco sair do leitor ou o PC desligar), e a fileira já abre no Disco, sem deslizar até ele. Um disco que o leitor não consegue ler (riscado, de GameCube ou de Wii) também não é tentado de novo a cada volta: antes eram 3 tentativas, uns 6 segundos de barulho no leitor.
+- A bateria automática agora confere a volta do jogo do disco: o disco lembrado sem nova leitura, a fileira direto no Disco e o save do cartão de memória voltando a se chamar `disco.srm` na pasta do jogo.
+
+### Corrigido
+- CD e DVD: um disco tirado do leitor antes de o menu terminar de ler continuava como "lendo". Agora o menu percebe que ele saiu, e o mesmo disco, posto de novo, ganha o aviso outra vez.
+- CD e DVD: um disco com o nome gravado em outra codificação (bytes que não formam UTF-8) podia dar um nome de pasta de saves que o exFAT recusa. Agora esses bytes viram `_`.
+- Ao sair ou ao abrir um jogo, o menu deixava a vigia do leitor solta, e ela podia avisar uma tela que já tinha fechado. Agora a vigia para antes. Os índices de nomes dos jogos também não ficam mais abertos dentro do emulador.
+
 ## [0.24.0-beta] - 2026-12-16
 
 ### Adicionado
