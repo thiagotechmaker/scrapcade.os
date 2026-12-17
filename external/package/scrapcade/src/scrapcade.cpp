@@ -961,6 +961,7 @@ static Game discoJogo;                // o jogo do disco, como um jogo de arquiv
 static bool voltouDoDisco = false;    // o menu abriu na volta de um jogo do disco
 static bool discoDepois = false;      // ir para o Disco quando a tela inicial ficar na frente (tela de perfis do boot)
 static bool semTecla = true;          // ninguem apertou nada desde que o menu abriu
+static bool jaDesenhou = false;       // o menu ja mostrou o primeiro quadro (antes dele, a fileira vai direto ao Disco)
 // Tem o que jogar: algum jogo de arquivo ou um disco jogavel no leitor (a fileira vazia explica como mandar jogos)
 static bool temJogos() { return !all.empty() || !idDisco.empty(); }
 
@@ -4860,12 +4861,22 @@ static bool telaInicialNaFrente() {
     return naFileira || !inicioConsoles();
 }
 
-// A selecao vai para o Disco: na fileira, o mesmo deslize do LB/RB ate o primeiro item; no carrossel, a lista do disco
+// A selecao vai para o Disco: na fileira, o mesmo deslize do LB/RB ate o primeiro item (antes do primeiro quadro,
+// direto, sem deslizar: a volta de um jogo do disco ja abre nele); no carrossel, a lista do disco
 static void irParaDiscoAgora() {
     if (idDisco.empty()) return;
     if (naFileira) {
         int k = mod(falvo, int(filters.size()));
-        if (k) andarFileira(-k);
+        if (!jaDesenhou) {
+            fid = filters[0];
+            falvo = 0;
+            fpos = fFrom = 0;
+            fAnimando = false;
+            fGiro = 0;
+            fprintf(stderr, "scrapcade: fileira direto no Disco\n");   // a bateria le
+        } else if (k) {
+            andarFileira(-k);
+        }
     } else {
         filter = idDisco;
         applyFilter();
@@ -5145,6 +5156,14 @@ int main() {
     Envio::changed = [] { post(EV_WEB); };
     Envio::start();
 
+    // a volta de um jogo do disco: espera a vigia um pouco (no maximo 0,4 s; com o disco guardado em /tmp ela responde
+    // na hora), para o primeiro quadro ja abrir no Disco, sem deslizar
+    if (voltouDoDisco) {
+        for (Uint32 t0 = SDL_GetTicks(); !Leitor::temNovidade && SDL_GetTicks() - t0 < 400;) SDL_Delay(5);
+        Leitor::Estado st;
+        if (Leitor::novidade(st)) aplicarDisco(st);
+    }
+
     Uint32 holdDir = 0, holdNext = 0, lastScan = SDL_GetTicks();
     int axisDir = 0;
     while (!quit && !restartMenu) {
@@ -5415,6 +5434,7 @@ int main() {
         if (desenhar) {
             minute = mnow;
             render();
+            jaDesenhou = true;
             static Uint32 quadroAnterior = 0;
             if (seguido) {   // no renderizador por software nao ha vsync: o laco nao espera sozinho
                 Uint32 passou = SDL_GetTicks() - quadroAnterior;
@@ -5426,6 +5446,7 @@ int main() {
         }
     }
     workStop = true;
+    Leitor::parar();   // daqui em diante a vigia do leitor nao chama o SDL (o aviso) nem procura nome no indice
     if (restartMenu) {
         // troca de motor grafico: solta a tela e o processo vira um ScrapCade novo
         SDL_Quit();

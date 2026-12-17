@@ -9,6 +9,7 @@
 #include <cctype>
 #include <chrono>
 #include <climits>   // o CDSL_CURRENT do linux/cdrom.h usa INT_MAX
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
@@ -69,17 +70,25 @@ struct Vigia {
     bool lido = false;     // o disco de agora ja foi lido (ou dado como ilegivel)
     int falhas = 0;        // tentativas seguidas que nao leram
     bool primeiro = true;
+    bool menuSabe = false;   // o ultimo aviso ao menu tinha um disco (lido ou ainda lendo)
 
     bool temDisco() const { return !bloco.empty() && lido; }
 
     // bloco: o primeiro leitor que diz ter disco ("" = nenhum); ler: tenta reconhecer o disco desse leitor.
     // true quando o menu precisa saber: o primeiro passo, disco lido, ilegivel na 3a falha seguida, e disco que o
-    // menu conhecia e saiu ou mudou de leitor
+    // menu conhecia (lido ou ainda lendo) e saiu ou mudou de leitor
     bool passo(const std::string &b, const std::function<bool(Disco::Info &)> &ler) {
+        bool avisa = mudou(b, ler);
+        if (avisa) menuSabe = !bloco.empty();
+        return avisa;
+    }
+
+  private:
+    bool mudou(const std::string &b, const std::function<bool(Disco::Info &)> &ler) {
         bool avisa = primeiro;
         primeiro = false;
         if (b != bloco) {
-            if (temDisco()) avisa = true;   // o menu conhecia esse disco
+            if (menuSabe) avisa = true;   // o menu conhecia esse disco
             bloco = b;
             info = Disco::Info{};
             lido = false;
@@ -104,6 +113,60 @@ struct Vigia {
     }
 };
 
+// O disco lido, guardado num arquivo do /tmp para o menu que abre na volta de um jogo: com o mesmo leitor e o mesmo
+// indice de faixas, o resultado vem dele, sem ler setores (na hora e sem barulho, ate o de um disco que nao deu para
+// ler). Cada campo com o tamanho na frente ("8:/dev/sr0"): o nome do jogo pode ter de tudo.
+constexpr const char *LIDO = "/tmp/tos-disco-lido";
+
+inline void guardar(const std::string &arq, const std::string &bloco, const Disco::Info &i) {
+    std::string t;
+    for (const std::string *c : {&bloco, &i.marca, &i.console, &i.problema, &i.codigo, &i.titulo, &i.volume, &i.nome})
+        t += std::to_string(c->size()) + ":" + *c + "\n";
+    const std::string novo = arq + ".novo";
+    FILE *f = std::fopen(novo.c_str(), "we");   // "e": o arquivo nao fica aberto no tos-jogar
+    if (!f) return;
+    bool ok = std::fwrite(t.data(), 1, t.size(), f) == t.size();
+    ok = std::fclose(f) == 0 && ok;
+    if (ok) std::rename(novo.c_str(), arq.c_str());   // de uma vez: quem le nunca pega o arquivo pela metade
+    else std::remove(novo.c_str());
+}
+
+// O disco guardado, se e o deste leitor com este indice de faixas
+inline bool lembrar(const std::string &arq, const std::string &bloco, const std::string &marca, Disco::Info &i) {
+    if (marca.empty() || marca == "ilegivel") return false;
+    FILE *f = std::fopen(arq.c_str(), "re");
+    if (!f) return false;
+    std::string t;
+    char buf[4096];
+    for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) t.append(buf, n);
+    std::fclose(f);
+    std::string c[8];
+    size_t p = 0;
+    for (std::string &campo : c) {
+        size_t dois = t.find(':', p);
+        if (dois == std::string::npos || dois == p || dois - p > 9) return false;
+        for (size_t k = p; k < dois; k++)
+            if (!std::isdigit((unsigned char)t[k])) return false;
+        size_t n = std::stoul(t.substr(p, dois - p));
+        if (dois + 1 + n >= t.size() || t[dois + 1 + n] != '\n') return false;   // cortado
+        campo = t.substr(dois + 1, n);
+        p = dois + 2 + n;
+    }
+    if (c[0] != bloco || c[1] != marca) return false;
+    i = Disco::Info{};
+    i.marca = c[1], i.console = c[2], i.problema = c[3], i.codigo = c[4], i.titulo = c[5], i.volume = c[6], i.nome = c[7];
+    return true;
+}
+
+inline void esquecer(const std::string &arq) { std::remove(arq.c_str()); }
+
+// Depois de cada aviso da vigia: guarda o disco lido (o ilegivel tambem, pela marca do indice de faixas: um disco
+// riscado nao e lido de novo) e esquece com o leitor vazio. "Lendo" e ilegivel sem indice nao mudam o arquivo.
+inline void anotar(const std::string &arq, const Vigia &v) {
+    if (v.bloco.empty()) esquecer(arq);
+    else if (v.temDisco() && !v.info.marca.empty() && v.info.marca != "ilegivel") guardar(arq, v.bloco, v.info);
+}
+
 struct Estado { bool temDisco = false; std::string bloco, sg; Disco::Info info; };   // bloco sem temDisco: ainda lendo
 using NomePorCodigo = std::function<std::string(const std::string &console, const std::string &codigo)>;
 
@@ -118,9 +181,10 @@ inline bool presente(const std::string &bloco) {
     return r == CDS_DISC_OK;
 }
 
-// Le o indice de faixas e os setores que o reconhecimento pede. false quando o indice nao le, quando o disco nao deu
-// para ler (o leitor pode estar acordando: a vigia tenta de novo) e quando o disco saiu durante a leitura.
-inline bool lerDisco(const std::string &bloco, const NomePorCodigo &nome, Disco::Info &info) {
+// Le o indice de faixas e os setores que o reconhecimento pede (o disco guardado em lido, com o mesmo indice, sem ler
+// setores). false quando o indice nao le, quando o disco nao deu para ler (o leitor pode estar acordando: a vigia
+// tenta de novo) e quando o disco saiu durante a leitura.
+inline bool lerDisco(const std::string &bloco, const NomePorCodigo &nome, Disco::Info &info, const std::string &lido = LIDO) {
     int fd = abrir(bloco);
     if (fd < 0) return false;
     Disco::Toc toc;
@@ -144,6 +208,11 @@ inline bool lerDisco(const std::string &bloco, const NomePorCodigo &nome, Disco:
         close(fd);
         return false;
     }
+    if (lembrar(lido, bloco, Disco::marcaToc(toc), info)) {   // o disco que ja estava no leitor (a volta de um jogo)
+        close(fd);
+        std::fprintf(stderr, "scrapcade: disco lembrado %s %s\n", bloco.c_str(), info.marca.c_str());   // a bateria le
+        return true;
+    }
     info = Disco::reconhecer(toc, [fd](uint32_t lba, Disco::Setor &s) {
         return pread(fd, s.data(), s.size(), off_t(lba) * 2048) == ssize_t(s.size());
     });
@@ -158,25 +227,57 @@ inline std::mutex muEstado;
 inline Estado ultimo;
 inline std::atomic<bool> temNovidade{false};
 
-// Abre a linha de execucao da vigia (solta, para sempre): a cada 2 s, o primeiro leitor com disco. Quando o menu
-// precisa saber, guarda o Estado e chama avisar().
+// O fim da vigia: o menu chama parar() antes de soltar a tela (SDL_Quit) para sair ou virar o tos-jogar. Depois dele
+// a vigia nao guarda resultado, nao chama avisar() nem procura nome, e sai do laco. O muVigia() nunca e destruido: a
+// linha pode seguir viva ate o fim do processo (presa num disco que demora a ler).
+inline std::mutex &muVigia() {
+    static std::mutex *m = new std::mutex;
+    return *m;
+}
+inline bool parada = false;   // sob muVigia()
+inline void parar() {
+    std::lock_guard<std::mutex> l(muVigia());
+    parada = true;
+}
+inline bool parou() {
+    std::lock_guard<std::mutex> l(muVigia());
+    return parada;
+}
+
+// Guarda o resultado novo e avisa o menu; false depois de parar() (com a vigia parada, nada chega ao menu)
+inline bool entregar(const Estado &e, const std::function<void()> &avisar) {
+    std::lock_guard<std::mutex> l(muVigia());
+    if (parada) return false;
+    {
+        std::lock_guard<std::mutex> m(muEstado);
+        ultimo = e;
+    }
+    temNovidade = true;
+    if (avisar) avisar();
+    return true;
+}
+
+// Abre a linha de execucao da vigia (solta, ate o parar()): a cada 2 s, o primeiro leitor com disco. Quando o menu
+// precisa saber, guarda o disco lido em LIDO, o Estado para o menu e chama avisar().
 inline void comecar(NomePorCodigo nome, std::function<void()> avisar) {
-    std::thread([nome, avisar] {
+    // o nome pelo indice de codigos usa coisas do menu que somem na saida dele: com a vigia parada, nao procura, e o
+    // parar() espera a procura que ja comecou
+    NomePorCodigo nomeSeAtiva = [nome](const std::string &console, const std::string &codigo) {
+        std::lock_guard<std::mutex> l(muVigia());
+        return nome && !parada ? nome(console, codigo) : std::string();
+    };
+    std::thread([nomeSeAtiva, avisar] {
         Vigia v;
-        for (;;) {
+        while (!parou()) {
             Unidade agora;
             for (const Unidade &u : unidades())
                 if (presente(u.bloco)) {
                     agora = u;
                     break;
                 }
-            if (v.passo(agora.bloco, [&](Disco::Info &i) { return lerDisco(agora.bloco, nome, i); })) {
-                {
-                    std::lock_guard<std::mutex> l(muEstado);
-                    ultimo = Estado{v.temDisco(), v.bloco, v.bloco.empty() ? "" : agora.sg, v.info};
-                }
-                temNovidade = true;
-                if (avisar) avisar();
+            if (v.passo(agora.bloco, [&](Disco::Info &i) { return lerDisco(agora.bloco, nomeSeAtiva, i); })) {
+                anotar(LIDO, v);
+                if (!entregar(Estado{v.temDisco(), v.bloco, v.bloco.empty() ? "" : agora.sg, v.info}, avisar)) return;
             }
             std::this_thread::sleep_for(std::chrono::seconds(2));
         }
