@@ -145,6 +145,15 @@ int main() {
     f.nome = "Sister Princess 2 - Premium Fan Disc (Japan) (Disc B)";
     CHECK(pastaSaves(f) == "Sister Princess 2 - Premium Fan Disc (Japan)");
     f.nome = "Jogo (Disc Jockey) (USA)"; CHECK(pastaSaves(f) == "Jogo (Disc Jockey) (USA)");   // nao e numero de disco
+    // o numero do disco: o mesmo "(Disc N)" ou "(Disc A)" que a pasta de saves corta, embaixo do nome do item
+    f.nome = "Final Fantasy VII (USA) (Disc 2)"; CHECK(numeroDoDisco(f) == "2"); CHECK(legendaItem(f) == "disco 2 no leitor");
+    f.nome = "Metal Gear Solid (Japan) (Disc 2) (Ni)"; CHECK(numeroDoDisco(f) == "2");
+    f.nome = "Syphon Filter 2 (Europe) (Disc 1) (Rev 1)"; CHECK(numeroDoDisco(f) == "1");
+    f.nome = "Sister Princess 2 - Premium Fan Disc (Japan) (Disc B)"; CHECK(numeroDoDisco(f) == "B");
+    f.nome = "Jogo (USA) (Disc 10)"; CHECK(numeroDoDisco(f) == "10");
+    f.nome = "Jogo (Disc Jockey) (USA)"; CHECK(numeroDoDisco(f).empty()); CHECK(legendaItem(f) == "no leitor");
+    f.nome = "Sonic Jam (USA)"; CHECK(numeroDoDisco(f).empty()); CHECK(legendaItem(f) == "no leitor");
+    f.nome = ""; CHECK(numeroDoDisco(f).empty()); CHECK(legendaItem(f) == "no leitor");
     f.nome = "Policenauts: Pilot Disk (Japan)"; CHECK(pastaSaves(f) == "Policenauts_ Pilot Disk (Japan)");
     f.nome = "Jogo Teste."; CHECK(pastaSaves(f) == "Jogo Teste");
     f.nome = ""; f.codigo = "SLUS-00594"; CHECK(pastaSaves(f) == "SLUS-00594");
@@ -165,7 +174,10 @@ int main() {
     auto semGpgx = [](const std::string &n) { return n != "genesis_plus_gx"; };
     Info j; j.console = "psx"; j.marca = "1a2b3c4d";
     Aviso a = avaliar(j, tudo, false); CHECK(a.jogavel && a.texto == "Disco de PlayStation no leitor" && a.ms == 4000);
-    j.nome = "Final Fantasy VII (USA) (Disc 1)"; CHECK(avaliar(j, tudo, false).texto == "Final Fantasy VII no leitor");
+    j.nome = "Final Fantasy VII (USA) (Disc 1)"; CHECK(avaliar(j, tudo, false).texto == "Disco 1 de Final Fantasy VII no leitor");
+    j.nome = "Sister Princess 2 - Premium Fan Disc (Japan) (Disc B)";
+    CHECK(avaliar(j, tudo, false).texto == "Disco B de Sister Princess 2 - Premium Fan Disc no leitor");
+    j.nome = "Crash Bandicoot (USA)"; CHECK(avaliar(j, tudo, false).texto == "Crash Bandicoot no leitor");   // um disco so
     Info s; s.console = "segacd";   // 32 bits: o PicoDrive joga o arquivo, mas nao tem leitor
     a = avaliar(s, semGpgx, false);
     CHECK(!a.jogavel && a.texto == "Disco de Sega CD por enquanto só por arquivo: copie o jogo para o ScrapCade." && a.ms == 6000);

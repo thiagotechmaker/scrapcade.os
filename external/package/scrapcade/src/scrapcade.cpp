@@ -1235,7 +1235,8 @@ static void titleBar(const Game *g, const std::string *itemFileira = nullptr) {
         std::string t = filterName(*itemFileira);
         if (theme == PIXEL) pixelText(T.tr(t), G.W / 2.0f, y + h * 0.36f, 13, 0xFFFFD34E, G.W - 32 * u);
         else T.draw(t, G.W / 2.0f, y + h * 0.36f, 13.5f, false, 0xFFFFFFFF, 1, G.W - 32 * u);
-        std::string sub = Fileira::ehDisco(*itemFileira) ? "no leitor" : Fileira::contagem(contarLista(*itemFileira));
+        std::string sub = Fileira::ehDisco(*itemFileira) ? Disco::legendaItem(disco.info)   // "disco 2 no leitor"
+                                                         : Fileira::contagem(contarLista(*itemFileira));
         T.draw(sub, G.W / 2.0f, y + h * 0.78f, 8.5f, false, 0xDDFFFFFF, 1);
         return;
     }

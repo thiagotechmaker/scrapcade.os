@@ -14,7 +14,7 @@
 baixar() { curl -s -m 10 "$W/fs/baixar?p=$(enc "$1")"; }
 pasta() { curl -s -m 10 -X POST "$W/fs/pasta?a=$(enc "$1")&n=$(enc "$2")" -o /dev/null; }   # como o "Nova pasta"
 python3 -I tests/disco-falso.py teste/disco-psx.iso psx SLUS-99999         # fora do indice: "Disco de PlayStation", sem capa
-python3 -I tests/disco-falso.py teste/disco-psx-nome.iso psx SCUS-94163    # no indice: o nome (so no registro)
+python3 -I tests/disco-falso.py teste/disco-psx-nome.iso psx SCUS-94163    # no indice: "Final Fantasy VII (USA) (Disc 1)"
 python3 -I tests/disco-falso.py teste/disco-filme.iso filme
 python3 -I tests/disco-falso.py teste/disco-saturn.iso saturn MK-99999    # Saturn: so a abertura do disco (sem BIOS)
 python3 -I tests/disco-falso.py teste/disco-ps2.iso ps2 SLUS-99999        # PS2: o LRPS2 le o SYSTEM.CNF pelo leitor
@@ -54,8 +54,9 @@ W=http://127.0.0.1:18080
   echo "change ide1-cd0 $TOS/teste/disco-filme.iso"; sleep 8
   log "disco filme: $(baixar Registros/scrapcade.log | grep -o 'aviso DVD de filme no leitor.*' | tail -1)"
   echo "eject -f ide1-cd0"; sleep 5
-  echo "change ide1-cd0 $TOS/teste/disco-psx-nome.iso"; sleep 10
+  echo "change ide1-cd0 $TOS/teste/disco-psx-nome.iso"; sleep 10; shot disco_nome   # "disco 1 no leitor" embaixo do nome
   log "disco nome: $(baixar Registros/scrapcade.log | grep 'scrapcade: disco ' | tail -1 | sed 's/.*scrapcade: disco //')"
+  log "disco numero: $(baixar Registros/scrapcade.log | grep -o 'aviso Disco 1 de Final Fantasy VII no leitor' | tail -1)"
   echo "eject -f ide1-cd0"; sleep 5
   echo "change ide1-cd0 $TOS/teste/disco-saturn.iso"; sleep 10                    # Saturn: o A abre o Beetle Saturn
   k ret; sleep 30; echo "sendkey esc 1000"; sleep 75

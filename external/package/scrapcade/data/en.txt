@@ -550,4 +550,32 @@ Disco de Neo Geo CD	Neo Geo CD disc
 Disco de PC Engine	PC Engine disc
 Disco de Dreamcast	Dreamcast disc
 no leitor	in the drive
+# o disco do leitor num jogo de varios discos (disco.h: legendaItem e avaliar). Frases com o numero, e nao "disco"
+# sozinho: no instalador, "disco" e o HD do computador ("disk")
+disco 1 no leitor	disc 1 in the drive
+disco 2 no leitor	disc 2 in the drive
+disco 3 no leitor	disc 3 in the drive
+disco 4 no leitor	disc 4 in the drive
+disco 5 no leitor	disc 5 in the drive
+disco 6 no leitor	disc 6 in the drive
+disco 7 no leitor	disc 7 in the drive
+disco 8 no leitor	disc 8 in the drive
+disco 9 no leitor	disc 9 in the drive
+disco A no leitor	disc A in the drive
+disco B no leitor	disc B in the drive
+disco C no leitor	disc C in the drive
+disco D no leitor	disc D in the drive
+Disco 1 de	Disc 1 of
+Disco 2 de	Disc 2 of
+Disco 3 de	Disc 3 of
+Disco 4 de	Disc 4 of
+Disco 5 de	Disc 5 of
+Disco 6 de	Disc 6 of
+Disco 7 de	Disc 7 of
+Disco 8 de	Disc 8 of
+Disco 9 de	Disc 9 of
+Disco A de	Disc A of
+Disco B de	Disc B of
+Disco C de	Disc C of
+Disco D de	Disc D of
 por enquanto só por arquivo: copie o jogo para o ScrapCade.	is file only for now: copy the game to ScrapCade.

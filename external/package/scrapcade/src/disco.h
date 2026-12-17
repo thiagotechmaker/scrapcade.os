@@ -279,6 +279,34 @@ inline std::string tituloItem(const Info &i) {
     return "Disco de " + nomeConsole(i.console);
 }
 
+// Onde comeca o " (Disc 2)" ou " (Disc A)" do nome oficial (npos num jogo de um disco so) e, em qual, o "2" ou o "A".
+// "(Disc Jockey)" nao conta: depois de "Disc " vem um numero ou uma letra so, e o ")".
+inline size_t trechoDoDisco(const std::string &nome, std::string *qual = nullptr) {
+    for (size_t k = nome.find(" (Disc "); k != std::string::npos; k = nome.find(" (Disc ", k + 1)) {
+        size_t g = k + 7, f = g;
+        while (f < nome.size() && std::isdigit((unsigned char)nome[f])) f++;
+        if (f == g && f < nome.size() && std::isalpha((unsigned char)nome[f])) f++;   // "(Disc A)": uma letra so
+        if (f > g && f < nome.size() && nome[f] == ')') {
+            if (qual) *qual = nome.substr(g, f - g);
+            return k;
+        }
+    }
+    return std::string::npos;
+}
+
+// O numero (ou a letra) do disco num jogo de varios discos: "2" em "Final Fantasy VII (USA) (Disc 2)"; senao ""
+inline std::string numeroDoDisco(const Info &i) {
+    std::string q;
+    trechoDoDisco(i.nome, &q);
+    return q;
+}
+
+// Embaixo do nome do item na fileira: "no leitor", ou "disco 2 no leitor" num jogo de varios discos
+inline std::string legendaItem(const Info &i) {
+    const std::string q = numeroDoDisco(i);
+    return q.empty() ? "no leitor" : "disco " + q + " no leitor";
+}
+
 // Cada byte que nao forma UTF-8 valido (solto, longo demais, metade de um par, fora do Unicode, cortado) vira "_"
 inline std::string utf8Valido(const std::string &t) {
     std::string r;
@@ -307,19 +335,12 @@ inline std::string utf8Valido(const std::string &t) {
 }
 
 // Pasta de saves do disco, valida no exFAT e sempre a mesma para o mesmo jogo. Os discos de um jogo dividem a pasta:
-// o nome vai ate o primeiro "(Disc 1)", "(Disc 2)", "(Disc A)"..., porque o que vem depois (o lado do jogo, a
-// revisao) muda de um disco para o outro. Sem nome, o codigo; sem codigo, o volume e a marca do indice de faixas.
+// o nome vai ate o primeiro "(Disc 1)", "(Disc 2)", "(Disc A)"... (trechoDoDisco), porque o que vem depois (o lado do
+// jogo, a revisao) muda de um disco para o outro. Sem nome, o codigo; sem codigo, o volume e a marca do indice de faixas.
 inline std::string pastaSaves(const Info &i) {
     std::string p = i.nome;
-    for (size_t k = p.find(" (Disc "); k != std::string::npos; k = p.find(" (Disc ", k + 1)) {
-        size_t g = k + 7, f = g;
-        while (f < p.size() && std::isdigit((unsigned char)p[f])) f++;
-        if (f == g && f < p.size() && std::isalpha((unsigned char)p[f])) f++;   // "(Disc A)": uma letra so
-        if (f > g && f < p.size() && p[f] == ')') {
-            p.erase(k);
-            break;
-        }
-    }
+    const size_t k = trechoDoDisco(p);
+    if (k != std::string::npos) p.erase(k);
     if (p.empty()) p = i.codigo;
     if (p.empty()) p = i.volume.empty() ? "disco " + i.marca : i.volume + " " + i.marca;
     p = utf8Valido(p);   // o volume e o codigo vem crus do cabecalho do disco
@@ -350,7 +371,10 @@ inline Aviso avaliar(const Info &i, const std::function<bool(const std::string &
     if (!i.problema.empty() || i.console.empty())
         return {false, "Esse disco não é um jogo que o ScrapCade conhece.", 6000};
     const std::string n = nucleo(i.console);
-    if (!n.empty() && temNucleo(n)) return {true, tituloItem(i) + " no leitor", 4000};
+    if (!n.empty() && temNucleo(n)) {   // num jogo de varios discos, qual deles: "Disco 2 de Final Fantasy VII no leitor"
+        const std::string q = numeroDoDisco(i);
+        return {true, (q.empty() ? "" : "Disco " + q + " de ") + tituloItem(i) + " no leitor", 4000};
+    }
     const std::string c = "Disco de " + nomeConsole(i.console);
     if (soNo64) return {false, c + " só roda no ScrapCade OS de 64 bits.", 6000};
     return {false, c + " por enquanto só por arquivo: copie o jogo para o ScrapCade.", 6000};
