@@ -6,6 +6,9 @@ S=/etc/init.d/rcS
 [ "$1" = stop ] && S=/etc/init.d/rcK
 grep -q "loglevel=7" /proc/cmdline && exec $S
 printf '\033[?25l' > /dev/tty1 2>/dev/null       # sem cursor piscando por cima da logo
+# tecla apertada durante a partida nao sai mais escrita no canto da tela (o init do BusyBox liga o eco de novo
+# a cada etapa: vale no start e no stop)
+stty -echo < /dev/tty1 2>/dev/null
 if [ "$1" = stop ]; then
   $S >> /tmp/tos-boot.log 2>&1 < /dev/null
 else

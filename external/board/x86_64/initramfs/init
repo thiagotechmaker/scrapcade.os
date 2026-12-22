@@ -62,6 +62,7 @@ barra() {   # 12 blocos de 34 x 10 (barra*.raw: 0 apagado, 1 a cabeca, 2 a 4 o r
 para_logo() { [ -n "$ANIM" ] && { kill $ANIM 2>/dev/null; wait $ANIM 2>/dev/null; ANIM=""; logo_inteira; }; }
 if ! grep -q "loglevel=7" /proc/cmdline && tela; then
   printf '\033[2J\033[H' > /dev/tty1 2>/dev/null
+  stty -echo < /dev/tty1 2>/dev/null   # tecla apertada na partida nao sai escrita por cima da logo
   barra & ANIM=$!
   letras & ANIM="$ANIM $!"
 fi
@@ -105,6 +106,7 @@ if [ -z "$achou" ]; then
   echo "  - Se ligou pela UEFI, tente pela BIOS antiga (Legacy/CSM) no menu de boot, ou o contrario."
   echo "  - Se nenhum disco apareceu, avise com o modelo do notebook: falta o controlador dele."
   [ -n "$ANIM" ] && kill $ANIM 2>/dev/null
+  stty echo < /dev/tty1 2>/dev/null   # o terminal de socorro mostra o que se digita
   exec sh
 fi
 echo "$achou" > /dev/null   # (a tela fica so com a logo; o disco escolhido vai para /run-tos-boot)
