@@ -248,6 +248,8 @@ D=teste/t-cpu.img; cp teste/t-sc.img $D
   sleep 10; log "cpu fileira (leve): $(cpu t-cpu.img 20)%"; fi
   echo quit
 ) | timeout 400 $Q0 $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080 > teste/q-cpu.log 2>&1
+# ---------------------------------------------------------------- telas: as placas de video virtuais (tests/telas.py)
+/usr/bin/python3 "$TOS/tests/telas.py" x86_64 2>&1 | tee -a $R >&2
 log "fim: $(ls teste/z_*.ppm | wc -l) capturas"
 fi   # fim da parte principal
 [ "$PARTE" = extras ] || source "$TOS/tests/testar-disco.sh"   # CD e DVD: com tudo, principal ou disco

@@ -68,6 +68,9 @@ D=teste/t32-disco.img; cp teste/t32-sc.img $D
 ) | timeout 900 $Q -drive file=$D,format=raw -cdrom teste/disco-psx.iso -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18081-:8080 > teste/q32c.log 2>&1
 grep -q "disco leitor: psx pcsx_rearmed cdrom://drive" $R || { log "FALHA: disco pelo leitor"; falhas=$((falhas+1)); }
 grep -q "disco segacd: aviso" $R || { log "FALHA: aviso do disco de Sega CD no 32 bits"; falhas=$((falhas+1)); }
+# telas: as placas de video virtuais (tests/telas.py)
+/usr/bin/python3 "$TOS/tests/telas.py" i686 2>&1 | tee -a $R >&2
+grep -qE 'telas: ([0-9]+) de \1\b' $R || { log "FALHA: telas"; falhas=$((falhas+1)); }
 
 # telas: existem, nao sao uma cor so, e o jogo e diferente do menu
 /usr/bin/python3 - "$TOS/teste" >> $R <<'P' || falhas=$((falhas+1))
