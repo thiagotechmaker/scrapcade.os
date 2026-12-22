@@ -56,7 +56,7 @@ Para ligar: PC de 64 bits com 2 GB de memória, ou PC de 32 bits (Pentium 4, Pen
 | Máquina | Boot | Vídeo | Som | Rede | Situação |
 |---|---|---|---|---|---|
 | QEMU x86_64 (UEFI e BIOS) | ✅ | ✅ | ✅ | ✅ | testado a cada versão (`tests/testar.sh`), em 7 placas de vídeo virtuais |
-| QEMU i386 (Atom N270, BIOS) | ✅ | ✅ | — | ✅ | testado a cada versão (`tests/testar-32.sh`), em 4 placas de vídeo virtuais |
+| QEMU i386 (Atom N270, BIOS) | ✅ | ✅ | — | ✅ | testado a cada versão (`tests/testar-32.sh`), em 3 placas de vídeo virtuais |
 
 Sem driver de vídeo, ou com um driver que falha, o menu usa a tela que o próprio PC montou, desenhada pelo processador. Ainda sem teste: NVIDIA, notebooks, VirtualBox e VMware de verdade.
 
