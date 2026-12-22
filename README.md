@@ -55,12 +55,14 @@ Para ligar: PC de 64 bits com 2 GB de memória, ou PC de 32 bits (Pentium 4, Pen
 
 | Máquina | Boot | Vídeo | Som | Rede | Situação |
 |---|---|---|---|---|---|
-| QEMU x86_64 (UEFI e BIOS) | ✅ | ✅ | ✅ | ✅ | testado a cada versão (`tests/testar.sh`) |
-| QEMU i386 (Atom N270, BIOS) | ✅ | ✅ | — | ✅ | testado a cada versão (`tests/testar-32.sh`) |
+| QEMU x86_64 (UEFI e BIOS) | ✅ | ✅ | ✅ | ✅ | testado a cada versão (`tests/testar.sh`), em 7 placas de vídeo virtuais |
+| QEMU i386 (Atom N270, BIOS) | ✅ | ✅ | — | ✅ | testado a cada versão (`tests/testar-32.sh`), em 4 placas de vídeo virtuais |
+
+Sem driver de vídeo, ou com um driver que falha, o menu usa a tela que o próprio PC montou, desenhada pelo processador. Ainda sem teste: NVIDIA, notebooks, VirtualBox e VMware de verdade.
 
 <details><summary>Ver os drivers incluídos</summary>
 
-- **Vídeo:** Intel (i915, crocus, iris), AMD (amdgpu, radeon, radeonsi, r300, r600), NVIDIA (nouveau), Vulkan (ANV, lavapipe) e desenho pela CPU (llvmpipe).
+- **Vídeo:** Intel (i915, crocus, iris), AMD (amdgpu, radeon, radeonsi, r300, r600), NVIDIA (nouveau: 3D até a GTX 750; da GTX 900 em diante, só a imagem, até a v0.25), máquinas virtuais (QEMU, QXL, virtio e VMware), Vulkan (ANV, lavapipe), desenho pela CPU (llvmpipe) e a tela simples do PC, quando não há driver.
 - **Som:** Intel HDA e placas USB, com PipeWire.
 - **Rede com cabo:** Intel, Realtek, Atheros, Broadcom, Marvell, nForce, VIA e adaptadores USB.
 - **Wi-Fi:** Intel, Atheros, Ralink/MediaTek e Realtek, com os firmwares redistribuíveis.
