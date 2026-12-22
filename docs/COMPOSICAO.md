@@ -45,7 +45,7 @@ Arquivos principais do repositório:
 Opções do menu:
 
 - Iniciar o ScrapCade OS.
-- **Modo de compatibilidade** (`tos.seguro=1`: desenho em software).
+- **Modo de compatibilidade** (`tos.seguro=1`: deixa o driver da placa de vídeo de lado e usa a tela que o próprio PC montou, desenhada pelo processador).
 - Iniciar mostrando as mensagens.
 - Teste de memória.
 - Ligar pelo disco do computador.
@@ -65,8 +65,8 @@ Opções do menu:
 |---|---|---|
 | **Kernel Linux** | 6.12.47 LTS | Conversa com o hardware |
 | **Ajustes do ScrapCade** | `PREEMPT`, 1000 Hz | Menos atraso no controle e no áudio |
-| **Drivers embutidos** | USB 1.1/2.0/3.0, SATA (AHCI), NVMe, cartão SD, exFAT, FAT, squashfs (zstd), OverlayFS, ISO9660 | Achar o pen drive e o HD em qualquer máquina |
-| **Drivers em módulo** | Vídeo: i915 (Intel), amdgpu e radeon (AMD), nouveau (NVIDIA). Som: codecs HDA. Rede: cabo, Wi-Fi e USB | Só o da máquina é carregado |
+| **Drivers embutidos** | USB 1.1/2.0/3.0, SATA (AHCI), NVMe, cartão SD, exFAT, FAT, squashfs (zstd), OverlayFS, ISO9660, tela simples (`simpledrm`, a tela que a BIOS ou o UEFI montou) | Achar o pen drive e o HD em qualquer máquina |
+| **Drivers em módulo** | Vídeo: i915 (Intel), amdgpu e radeon (AMD), nouveau (NVIDIA; 3D até a GTX 750) e os das máquinas virtuais (bochs, QXL, virtio e VMware). Som: codecs HDA. Rede: cabo, Wi-Fi e USB | Só o da máquina é carregado |
 | **initrd próprio** | BusyBox + glibc, 1,4 MB | Acha o `tos.squashfs` e monta o sistema |
 | **tos.squashfs** | zstd, ~715 MB em 64 bits e ~485 MB em 32 bits | O sistema todo, somente leitura, com uma camada na memória |
 
@@ -118,8 +118,10 @@ Scripts próprios em `/etc/init.d`:
 |---|---|
 | `S00dados` | Acha ou cria a SCRAP-DADOS; liga a pasta do Wi-Fi a ela |
 | `S01primeiro-boot` | Restaura a senha do administrador guardada na SCRAP-DADOS; sem senha, o administrador fica bloqueado (a senha é criada no painel, ao ligar o SSH) |
+| `S09tela` | Antes dos drivers: no modo de compatibilidade, depois de um driver de vídeo que falhou e no VirtualBox, deixa o driver da placa de vídeo de lado |
+| `S11tela` | Depois dos drivers: se a tela sumiu, anota a placa na SCRAP-DADOS e reinicia uma vez sem o driver; com o driver, mostra o "CARREGANDO..." |
 | `S36som` | Tira o mudo e acerta o volume das saídas de todas as placas de som |
-| `S98diagnostico` | Gera `Registros/diagnostico.txt` com placas, drivers, rede e controles |
+| `S98diagnostico` | Gera `Registros/diagnostico.txt` com a tela em uso, placas, drivers, rede e controles |
 | `S99scrapcade` | Abre o menu de jogos; ajusta controles, volume e modo de compatibilidade |
 
 Scripts em `/usr/bin`:
@@ -128,6 +130,7 @@ Scripts em `/usr/bin`:
 |---|---|
 | `tos-jogar` | Abre o emulador certo com a configuração central |
 | `tos-instalar` | Instala no HD |
+| `tos-tela` | Decide a tela da partida (driver, tela simples ou modo de compatibilidade) para o `S09tela`, o `S11tela`, o diagnóstico e o suspender |
 
 **Para pesquisar:**
 
@@ -140,7 +143,7 @@ Scripts em `/usr/bin`:
 
 | Peça | Versão | Função |
 |---|---|---|
-| **Mesa** | 26.0.1 | OpenGL / OpenGL ES. Drivers: iris, crocus e i915 (Intel); radeonsi, r600 e r300 (AMD); nouveau (NVIDIA); llvmpipe (software); Vulkan ANV (Intel) e lavapipe. Na versão de 32 bits: i915, r300, r600, nouveau e llvmpipe |
+| **Mesa** | 26.0.1 | OpenGL / OpenGL ES. Drivers: iris, crocus e i915 (Intel); radeonsi, r600 e r300 (AMD); nouveau (NVIDIA, com 3D até a GTX 750); llvmpipe (software); Vulkan ANV (Intel) e lavapipe. Na versão de 32 bits: i915, r300, r600, nouveau e llvmpipe |
 | **LLVM** | 21.1.8 | Usado pelo llvmpipe e pelos drivers AMD |
 | **libdrm + GBM + EGL** | — | Desenho direto na tela (KMS), sem X |
 | **SDL2** | 2.32.10 | Janela, controle, teclado e som do ScrapCade |

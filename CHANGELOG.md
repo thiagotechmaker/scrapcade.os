@@ -6,6 +6,21 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+### Corrigido
+- Tela em qualquer PC: o menu aparecia em 2 das 7 placas de vídeo virtuais testadas, e agora aparece nas 7, também no modo de compatibilidade. Placa sem driver usa a tela que o próprio PC montou, desenhada pelo processador ("vídeo sem aceleração" no painel).
+- Um driver de vídeo que desliga essa tela e depois falha faz o PC reiniciar sozinho uma vez, já sem ele. Isso fica anotado na SCRAP-DADOS, por placa, até a próxima versão. Testado com a placa VMware do QEMU.
+- Modo de compatibilidade: agora ele deixa o driver da placa de vídeo de lado e usa a tela que o PC montou. Antes só trocava quem desenha e continuava dependendo do driver. No PC Intel, o som continua funcionando (sem teste num PC Intel de verdade).
+- VirtualBox: o driver da VMware fica de lado, e o menu usa a tela simples. Testado com o QEMU se apresentando como VirtualBox; ainda sem teste no VirtualBox de verdade.
+- Tecla apertada durante o "CARREGANDO..." não aparece mais escrita no canto da tela.
+- README, documentos e site diziam que a NVIDIA funciona. O 3D vai até a GTX 750; da GTX 900 em diante, só a imagem, até a v0.25. O PS3 só é desenhado pela placa de vídeo nas Intel da 6ª geração em diante.
+
+### Mudado
+- Com o driver de vídeo carregado, o "CARREGANDO..." aparece logo que ele assume a tela, sem o intervalo preto de antes.
+- "Iniciar mostrando as mensagens" usa modo gráfico. Vale para instalação nova, porque a atualização não troca o menu de partida.
+- Suspender na tela simples usa a suspensão leve, que mantém a imagem ao acordar.
+- O `diagnostico.txt` diz qual tela está em uso e por quê.
+- A bateria automática testa o menu em 7 placas de vídeo virtuais (4 no 32 bits), com BIOS e UEFI, e a atualização a partir da última versão publicada.
+
 ## [0.24.2-beta] - 2026-12-17
 
 ### Mudado
