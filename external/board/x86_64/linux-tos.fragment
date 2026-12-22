@@ -1,10 +1,14 @@
 # ScrapCade OS: video aberto para AMD, NVIDIA e telas genericas; controles e joystick
+# Todo driver de placa de video e modulo, para o tos-tela poder deixar de lado (modo de compatibilidade, driver
+# que falhou, VirtualBox). Sem driver, a tela que a BIOS ou o UEFI montou vira a tela simples (simpledrm).
 CONFIG_DRM_AMDGPU=m
 CONFIG_DRM_AMDGPU_SI=y
 CONFIG_DRM_AMDGPU_CIK=y
 CONFIG_DRM_RADEON=m
 CONFIG_DRM_NOUVEAU=m
+CONFIG_DRM_VMWGFX=m
 CONFIG_DRM_SIMPLEDRM=y
+CONFIG_SYSFB_SIMPLEFB=y
 CONFIG_INPUT_JOYDEV=y
 CONFIG_INPUT_JOYSTICK=y
 CONFIG_JOYSTICK_XPAD=m
