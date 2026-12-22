@@ -1,0 +1,47 @@
+From 9e76e34b695a669a0ae168da0af1074c11c076c6 Mon Sep 17 00:00:00 2001
+From: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 12:00:00 -0300
+Subject: [PATCH] kmsdrm: scan out ARGB8888 buffers as XRGB8888 first
+
+The window surface is ARGB8888, and KMSDRM_FBFromBO() hands the buffer
+to the driver in that format. Drivers whose primary plane only takes
+XRGB8888 (virtio-gpu, for one) accept the framebuffer but fail every
+page flip with -22, and the screen stays black.
+
+Try XRGB8888 first, which is the same memory layout with the alpha
+ignored, then the buffer's own format, then the legacy drmModeAddFB()
+as before. The GBM and EGL surfaces keep their ARGB8888 format, so
+programs that ask EGL for an alpha channel still get a config.
+
+Upstream: not sent (ScrapCade OS)
+Signed-off-by: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+---
+ src/video/kmsdrm/SDL_kmsdrmvideo.c | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/src/video/kmsdrm/SDL_kmsdrmvideo.c b/src/video/kmsdrm/SDL_kmsdrmvideo.c
+index 8f080c2..b6b9199 100644
+--- a/src/video/kmsdrm/SDL_kmsdrmvideo.c
++++ b/src/video/kmsdrm/SDL_kmsdrmvideo.c
+@@ -385,7 +385,20 @@ KMSDRM_FBInfo *KMSDRM_FBFromBO(_THIS, struct gbm_bo *bo)
+             flags = DRM_MODE_FB_MODIFIERS;
+         }
+ 
+-        rc = KMSDRM_drmModeAddFB2WithModifiers(viddata->drm_fd, w, h, format, handles, strides, offsets, modifiers, &fb_info->fb_id, flags);
++        /* Nothing is ever shown behind a KMSDRM window, so the alpha channel is never used. Some
++           drivers (virtio-gpu, for one) only scan out XRGB8888 on the primary plane and take ARGB8888
++           only on the cursor plane: the framebuffer is created, but every page flip fails with -22
++           and the screen stays black. Try the same buffer as XRGB8888 first. */
++        if (format == GBM_FORMAT_ARGB8888) {
++            rc = KMSDRM_drmModeAddFB2WithModifiers(viddata->drm_fd, w, h, GBM_FORMAT_XRGB8888, handles, strides, offsets, modifiers, &fb_info->fb_id, flags);
++            if (rc == 0) {
++                SDL_LogDebug(SDL_LOG_CATEGORY_VIDEO, "KMSDRM_FBFromBO: ARGB8888 buffer scanned out as XRGB8888");
++            }
++        }
++
++        if (rc < 0) {
++            rc = KMSDRM_drmModeAddFB2WithModifiers(viddata->drm_fd, w, h, format, handles, strides, offsets, modifiers, &fb_info->fb_id, flags);
++        }
+     }
+ 
+     if (rc < 0) {
