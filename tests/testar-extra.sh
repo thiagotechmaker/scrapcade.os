@@ -91,8 +91,12 @@ cat > $F/latest <<J
  { "name": "SHA256SUMS", "size": 1, "browser_download_url": "http://10.0.2.2:18099/SHA256SUMS" } ] }
 J
 ( cd $F && exec python3 -m http.server 18099 --bind 127.0.0.1 > /tmp/scrapcade-ota.log 2>&1 ) & SRV=$!
+# teste/anterior.img: o disk.img da ultima versao publicada, guardado antes de compilar a nova. Com ele, a
+# atualizacao parte da versao publicada, como na casa de quem usa; sem ele, desta compilacao mesmo.
+ORIGEM=$I/disk.img; [ -f teste/anterior.img ] && ORIGEM=teste/anterior.img
+log "ota de: $([ "$ORIGEM" = teste/anterior.img ] && echo "versao publicada" || echo "esta compilacao")"
 for tentativa in 1 2; do   # o QEMU as vezes cai ao reiniciar depois de outros testes: uma segunda tentativa
-  D=teste/x-ota.img; cp $I/disk.img $D; truncate -s 3G $D
+  D=teste/x-ota.img; cp --sparse=always $ORIGEM $D; truncate -s 3G $D
   O=$(( $(fdisk -l -o Start $D | tail -1 | tr -d ' ') * 512 ))   # disk.img novo: so a particao do sistema
   echo "http://10.0.2.2:18099/latest" > /tmp/srvt; mcopy -i $D@@$O /tmp/srvt ::boot/tos-servidor-teste
   ( sleep 30; senha; sleep 60
