@@ -6,6 +6,8 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+## [0.24.3-beta] - 2026-12-22
+
 ### Corrigido
 - Tela em qualquer PC: o menu aparecia em 2 das 7 placas de vídeo virtuais testadas, e agora aparece nas 7, também no modo de compatibilidade. Placa sem driver usa a tela que o próprio PC montou, desenhada pelo processador ("vídeo sem aceleração" no painel).
 - Um driver de vídeo que desliga essa tela e depois falha faz o PC reiniciar sozinho uma vez, já sem ele. Isso fica anotado na SCRAP-DADOS, por placa, até a próxima versão. Testado com a placa VMware do QEMU.
