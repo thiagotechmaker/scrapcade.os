@@ -9,6 +9,7 @@
     echo "== ScrapCade $(sed -n 's/^VERSION=//p' /etc/os-release)  $(date)"
     echo "== processador: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
     echo "== memoria: $(grep MemTotal /proc/meminfo)"
+    /usr/bin/tos-tela descrever
     echo "== placas (PCI: fabricante:modelo classe -> driver)"
     for d in /sys/bus/pci/devices/*; do
       v=$(cat $d/vendor); p=$(cat $d/device); c=$(cat $d/class)

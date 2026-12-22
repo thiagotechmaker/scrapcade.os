@@ -1,0 +1,152 @@
+#!/bin/sh
+# ScrapCade OS: a tela de cada partida. Sobra sempre uma: a do driver da placa de video ou, sem ele, a tela simples
+# que a BIOS ou o UEFI montou (simpledrm, o driver "simple-framebuffer"). Roda em dois momentos:
+#   tos-tela antes      (S09tela, antes do udevd) decide quais drivers de video ficam de lado nesta partida: todos no
+#                       modo de compatibilidade e na placa cujo driver ja falhou (anotada na SCRAP-DADOS); so o da
+#                       VMware no VirtualBox, onde ele derruba a tela
+#   tos-tela depois     (S11tela, depois dos drivers) confere se sobrou tela. Se o driver derrubou a tela simples e
+#                       falhou, anota a placa e reinicia uma vez, sem ele
+#   tos-tela descrever  a linha "== tela:" do diagnostico.txt
+#   tos-tela simples    sai com 0 se a tela desta partida e a simples (o tos-suspender usa)
+# O estado fica em /run/tos-tela: antes=sim|nao, motivo= e camada=driver|simples|nenhuma.
+# TOS_RAIZ: a raiz falsa do tests/teste-tela.sh (vazio no sistema). Nao depende do PC: sem placa PCI de video
+# (ARM), so nao anota placa.
+R=${TOS_RAIZ:-}
+ESTADO=$R/run/tos-tela
+NOTA=$R/userdata/system/configs/tela-simples.txt
+CONF=$R/run/modprobe.d/tos-tela.conf
+
+tela_simples() {
+  for d in "$R"/sys/class/drm/card*/device/driver; do
+    case "$(readlink "$d" 2>/dev/null)" in */simple-framebuffer) return 0 ;; esac
+  done
+  return 1
+}
+tem_card() { for c in "$R"/dev/dri/card*; do [ -e "$c" ] && return 0; done; return 1; }
+placas() {   # fabricante:modelo das placas de video (PCI classe 0x03), em ordem; sem nenhuma, sem-pci
+  l=$(for d in "$R"/sys/bus/pci/devices/*; do
+        case "$(cat "$d/class" 2>/dev/null)" in
+          0x03*) v=$(cat "$d/vendor"); p=$(cat "$d/device"); echo "${v#0x}:${p#0x}" ;;
+        esac
+      done | sort | paste -s -d, -)
+  echo "${l:-sem-pci}"
+}
+linha() { echo "$(sed -n 's/^BUILD_ID=//p' "$R/etc/os-release") $(placas)"; }   # a anotacao desta versao e placa
+anotado() { grep -qxF "$(linha)" "$NOTA" 2>/dev/null; }
+le() { sed -n "s/^$1=//p" "$ESTADO" 2>/dev/null; }
+
+antes() {
+  mkdir -p "$R/run"; rm -f "$CONF"
+  a=nao; m=""; bloqueia=""
+  if tela_simples; then
+    a=sim
+    if grep -qE '(^| )tos\.seguro=1( |$)' "$R/proc/cmdline" 2>/dev/null; then m=compatibilidade; bloqueia=tudo
+    elif anotado; then m=driver-falhou; bloqueia=tudo
+    elif [ "$(cat "$R/sys/class/dmi/id/product_name" 2>/dev/null)" = VirtualBox ]; then m=virtualbox; bloqueia=vmwgfx
+    fi
+  fi
+  if [ -n "$bloqueia" ]; then
+    mkdir -p "${CONF%/*}"
+    if [ "$bloqueia" = tudo ]; then
+      find "$R"/lib/modules/*/kernel/drivers/gpu/drm -name '*.ko*' 2>/dev/null |
+        sed 's|.*/||; s|\.ko.*||; s|-|_|g; s|^|blacklist |' | sort -u > "$CONF"
+      # o som da Intel espera o driver de video, que nao vai carregar: gpu_bind=0 solta (o S11tela refaz o som)
+      g=$R/sys/module/snd_hda_core/parameters/gpu_bind
+      [ -f "$g" ] && echo 0 > "$g"
+    else
+      echo "blacklist vmwgfx" > "$CONF"
+    fi
+  fi
+  printf 'antes=%s\nmotivo=%s\n' "$a" "$m" > "$ESTADO"
+}
+
+falhou() {   # o driver derrubou a tela simples e nao deixou outra
+  tem_card || return 0
+  # sobrou card: so falhou se a placa da partida ficou sem driver e nenhuma saida tem monitor (o notebook de duas
+  # placas em que a Intel falha e a NVIDIA fica). Card sem monitor com a placa da partida no driver e o PC ligado
+  # com o monitor desligado.
+  for d in "$R"/sys/bus/pci/devices/*; do
+    [ "$(cat "$d/boot_vga" 2>/dev/null)" = 1 ] || continue
+    [ -L "$d/driver" ] && return 1
+    for s in "$R"/sys/class/drm/card*-*/status; do
+      [ "$(cat "$s" 2>/dev/null)" = connected ] && return 1
+    done
+    return 0
+  done
+  return 1
+}
+no_disco() {   # /userdata e a SCRAP-DADOS (ou a pasta do pen drive), nao a memoria: so assim a anotacao fica
+  t=""
+  while read -r _ ponto tipo _; do [ "$ponto" = /userdata ] && t=$tipo; done < "$R/proc/mounts"
+  case "$t" in ""|tmpfs|ramfs) return 1 ;; esac
+  return 0
+}
+anota() {   # acrescenta a linha, grava e confere lendo do disco de novo
+  mkdir -p "${NOTA%/*}" && echo "$(linha)" >> "$NOTA" || return 1
+  sync
+  { echo 3 > "$R/proc/sys/vm/drop_caches"; } 2>/dev/null
+  grep -qxF "$(linha)" "$NOTA" 2>/dev/null
+}
+reinicia() {
+  mkdir -p "$R/userdata/system/logs"
+  dmesg 2>&1 | tail -n 150 > "$R/userdata/system/logs/tela-driver-falhou.log"
+  sync
+  umount "$R/var/lib/connman" 2>/dev/null
+  umount "$R/var/lib/bluetooth" 2>/dev/null
+  # presa: pelo menos somente leitura, para a SCRAP-DADOS nao ficar marcada como mal desligada
+  umount "$R/userdata" 2>/dev/null || mount -o remount,ro "$R/userdata" 2>/dev/null
+  reboot -f
+  exit 0
+}
+
+depois() {
+  a=$(le antes); m=$(le motivo); [ -n "$a" ] || a=nao
+  if [ "$a" = sim ] && ! tem_card; then   # driver que demora a registrar a placa
+    udevadm settle --timeout=60 2>/dev/null
+    i=0; while [ $i -lt 10 ] && ! tem_card; do sleep 1; i=$((i + 1)); done
+  fi
+  if [ "$a" = sim ] && { [ -z "$m" ] || [ "$m" = virtualbox ]; } && falhou; then
+    c=nenhuma
+    if anotado; then m=falhou-de-novo                 # ja reiniciou sem ele uma vez: nunca de novo
+    elif ! no_disco || ! anota; then m=falhou-sem-anotar
+    else reinicia
+    fi
+  elif tela_simples; then c=simples
+  elif tem_card; then c=driver
+  else c=nenhuma
+  fi
+  [ "$c" = driver ] && tos-carregando 60    # o driver apagou a logo: o CARREGANDO volta ate o menu
+  # sem driver de video, o som que esperava por ele (Intel) tenta de novo, agora com gpu_bind=0
+  if [ "$m" = compatibilidade ] || [ "$m" = driver-falhou ]; then
+    for d in "$R"/sys/bus/pci/devices/*; do
+      case "$(cat "$d/class" 2>/dev/null)" in
+        0x0403*) [ -L "$d/driver" ] || echo "${d##*/}" > "$R/sys/bus/pci/drivers_probe" ;;
+      esac
+    done
+  fi
+  printf 'antes=%s\nmotivo=%s\ncamada=%s\n' "$a" "$m" "$c" > "$ESTADO"
+}
+
+descrever() {
+  case "$(le camada):$(le motivo)" in
+    driver:*) t="driver da placa de vídeo" ;;
+    simples:compatibilidade) t="tela simples, modo de compatibilidade" ;;
+    simples:driver-falhou) t="tela simples, o driver da placa falhou e o PC reiniciou sem ele" ;;
+    simples:virtualbox) t="tela simples, VirtualBox (o driver da VMware fica de lado)" ;;
+    simples:*) t="tela simples, sem driver para esta placa" ;;
+    nenhuma:falhou-sem-anotar) t="nenhuma, o driver da placa falhou e não deu para anotar na SCRAP-DADOS" ;;
+    nenhuma:falhou-de-novo) t="nenhuma, o driver da placa falhou mesmo depois de reiniciar sem ele" ;;
+    nenhuma:*) t="nenhuma, o PC não montou tela gráfica e a placa não tem driver" ;;
+    *) return 0 ;;   # partida sem o tos-tela depois
+  esac
+  echo "== tela: $t"
+}
+
+case "$1" in
+  antes) antes ;;
+  depois) depois ;;
+  descrever) descrever ;;
+  simples) [ "$(le camada)" = simples ]; exit $? ;;
+  *) echo "uso: tos-tela antes|depois|descrever|simples" >&2; exit 1 ;;
+esac
+exit 0

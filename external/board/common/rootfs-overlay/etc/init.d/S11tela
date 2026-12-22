@@ -1,0 +1,9 @@
+#!/bin/sh
+# ScrapCade OS: depois dos drivers (S10udevd e S11modules), confere se sobrou tela (tos-tela depois). Driver que
+# derrubou a tela simples e falhou fica anotado na SCRAP-DADOS, e o PC reinicia uma vez sem ele.
+# A linha "== tela:" ja comeca o diagnostico.txt desta partida (o S98diagnostico completa o arquivo 15 s depois):
+# a pagina do celular abre junto com o menu e, sem isso, mostraria nesses 15 s o diagnostico de outra partida.
+[ "$1" = start ] || exit 0
+/usr/bin/tos-tela depois
+[ -d /userdata/system/logs ] && /usr/bin/tos-tela descrever > /userdata/system/logs/diagnostico.txt
+exit 0
