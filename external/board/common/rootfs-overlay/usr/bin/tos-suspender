@@ -3,7 +3,10 @@
 # Usa a suspensao na memoria (S3); se a placa nao tiver, a de baixo consumo do Linux (s2idle).
 sync
 echo "== $(date "+%d/%m %H:%M") suspender" >> /userdata/system/logs/energia.log 2>/dev/null
-if grep -qs "deep" /sys/power/mem_sleep; then echo deep > /sys/power/mem_sleep; echo mem > /sys/power/state
+# Na tela simples (sem driver de video), so a suspensao leve: sem driver, ninguem refaz a imagem depois da
+# funda, e a leve mantem a tela.
+if /usr/bin/tos-tela simples; then echo freeze > /sys/power/state
+elif grep -qs "deep" /sys/power/mem_sleep; then echo deep > /sys/power/mem_sleep; echo mem > /sys/power/state
 elif grep -qs "mem" /sys/power/state; then echo mem > /sys/power/state
 else echo freeze > /sys/power/state; fi
 echo "== $(date "+%d/%m %H:%M") acordou" >> /userdata/system/logs/energia.log 2>/dev/null

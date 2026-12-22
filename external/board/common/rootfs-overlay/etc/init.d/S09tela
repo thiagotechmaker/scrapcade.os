@@ -1,0 +1,6 @@
+#!/bin/sh
+# ScrapCade OS: decide quais drivers de video ficam de lado nesta partida (tos-tela antes): todos no modo de
+# compatibilidade e na placa cujo driver ja falhou; so o da VMware no VirtualBox.
+# Vem antes do S10udevd porque o udevd le o /run/modprobe.d quando comeca.
+[ "$1" = start ] && /usr/bin/tos-tela antes
+exit 0
