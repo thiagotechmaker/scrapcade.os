@@ -89,7 +89,11 @@ Daí em diante o ScrapCade **roda direto do pen drive**, como o Batocera. Para l
 
 No notebook, ligue pelo pen drive (tecla do menu de boot: F12, F9, F8 ou Esc, conforme a marca). **Liga tanto por UEFI quanto por BIOS antigo (Legacy/CSM)**; se o notebook usar UEFI e recusar o pen drive, desligue o Secure Boot. Instalado no HD ou SSD, o ScrapCade liga direto na logo; segurando Esc ou Shift ao ligar, aparece o menu de boot (modo de compatibilidade, versão anterior, teste de memória).
 
-O kernel traz os controladores USB 1.1/2.0/3.0, SATA, NVMe e leitor de cartão SD, para achar o pen drive e o HD também em máquinas antigas. As placas de vídeo (Intel, AMD, NVIDIA pelo Nouveau e as das máquinas virtuais) são módulos: só a da máquina é carregada. Se a placa não tem driver, ou se o driver falha, o menu usa a tela que o próprio PC montou; com o driver que falha, o PC reinicia sozinho uma vez. Na NVIDIA, o 3D vai até a GTX 750; da GTX 900 em diante, só a imagem, até a v0.25.
+O kernel traz os controladores USB 1.1/2.0/3.0, SATA, NVMe (também atrás do VMD dos notebooks Intel) e leitor de cartão SD, para achar o pen drive e o HD também em máquinas antigas. As placas de vídeo (Intel, AMD, NVIDIA pelo Nouveau e as das máquinas virtuais) são módulos: só a da máquina é carregada. Se a placa não tem driver, ou se o driver falha, o menu usa a tela que o próprio PC montou; com o driver que falha, o PC reinicia sozinho uma vez. Na NVIDIA, o driver aberto (nouveau, com o Vulkan NVK na versão de 64 bits) usa o firmware da NVIDIA para o 3D da GTX 900 em diante; na GTX 900 e na GTX 1000, sem a velocidade cheia. O driver oficial da NVIDIA não entra.
+
+- **Testado:** nas máquinas virtuais, as 7 placas de vídeo, as 8 redes por cabo, NVMe, SATA e cartão, e o som HDA.
+- **Deve funcionar, sem teste:** NVIDIA da GTX 900 em diante, com o driver aberto; som SOF de notebooks Intel; SSD dos notebooks Intel com VMD (RST); VirtualBox, VMware e Hyper-V de verdade; notebooks. Se você tem um desses, conte na [issue #1](https://github.com/thiagotechmaker/scrapcade.os/issues/1).
+- **Não funciona:** o driver oficial da NVIDIA; velocidade cheia na GTX 900 e na GTX 1000; Wi-Fi Broadcom BCM4311, 4312, 4318, 4321 e 4322; Vulkan nas Intel de 3ª a 5ª geração; Vulkan nas AMD de 2012 a 2015 (o 3D delas continua).
 
 **Painel Sistema** (botão **Select** ou tecla **Tab**), em seções: Jogos, Jogando, Aparência, Controle e som, Tela e energia, Rede e Sistema (com **motor gráfico**, como jogar, informações, reiniciar e desligar). No alto aparecem o IP, o endereço da página e o uso de CPU, memória e disco.
 
@@ -110,19 +114,19 @@ A **central de downloads** (*Sistema > Downloads e cópias*) mostra tudo o que e
 | Parte | O que faz |
 |---|---|
 | **GRUB 2 e syslinux** | Primeiros programas que rodam quando o PC liga (GRUB no UEFI e no disco instalado, syslinux no BIOS antigo). Mostram o menu de boot, acham o kernel na partição SCRAPCADE e o iniciam. |
-| **Kernel Linux 6.12.47 (LTS)** | Coração do sistema: conversa com o processador, a memória, os discos, a placa de rede e o vídeo. A versão LTS recebe correções por anos. |
+| **Kernel Linux 6.18.70 (LTS)** | Coração do sistema: conversa com o processador, a memória, os discos, a placa de rede e o vídeo. A versão LTS recebe correções por anos. |
 | **Compilador Bootlin (glibc)** | Conjunto de compiladores pronto, usado para compilar o sistema todo. Economiza cerca de 30 minutos por compilação. |
 | **BusyBox** | Reúne em um só programa pequeno o `init` (primeiro processo, que inicia os outros), o terminal e os comandos básicos (`ls`, `cp`, `mount`...). |
 | **eudev** | Detecta o hardware ligado (pen drive, controle, placa de rede) e cria os arquivos de dispositivo em `/dev`. |
 | **D-Bus** | Canal de comunicação entre os serviços do sistema. |
 | **ConnMan** | Gerencia a rede: cabo e Wi-Fi. |
-| **linux-firmware** | Firmwares das placas de Wi-Fi e rede (Intel, Realtek, Atheros, Ralink). Sem eles, essas placas não funcionam. |
+| **linux-firmware** | Firmwares que os drivers pedem: Wi-Fi, rede, vídeo, Bluetooth e som. Sem eles, essas peças não funcionam. Só vão os que podem ser distribuídos, com as licenças. |
 | **syslogd / klogd** | Guardam os registros do sistema e do kernel, para descobrir problemas. |
 | **acpid** | Trata o botão de ligar e eventos de energia (desligar ao apertar o botão). |
 | **crond** | Executa tarefas agendadas. |
 | **Senha do administrador** | O boot não pede senha: o administrador fica bloqueado até a senha ser criada no painel Sistema, ao ligar o SSH (`S01primeiro-boot` restaura a senha guardada). |
 | **ScrapCade** | Menu de jogos (modo jogo), em C++ com SDL2. Abre no boot pelo serviço `S99scrapcade`. |
-| **Mesa + LLVM** | Drivers de vídeo abertos (Intel, AMD e NVIDIA/Nouveau, com 3D até a GTX 750) e o `llvmpipe` para PC sem placa de vídeo. |
+| **Mesa + LLVM** | Drivers de vídeo abertos (Intel, AMD e NVIDIA), o Vulkan de cada um na versão de 64 bits (ANV, RADV e NVK) e o `llvmpipe` para PC sem placa de vídeo. |
 | **SDL2** | Base do ScrapCade: tela pela GPU (KMS/DRM, sem servidor gráfico), controles, imagens PNG/JPEG e fontes. |
 | **DejaVu Sans** | Fonte usada no menu (só as variantes Sans, para economizar espaço). |
 | **genimage e xorriso** | Montam o `disk.img` (tabela MBR e a partição SCRAPCADE, FAT32 de 2 GB, com o GRUB, o kernel e o `tos.squashfs`) e o `.iso`. |

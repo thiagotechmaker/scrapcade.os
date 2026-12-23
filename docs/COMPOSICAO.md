@@ -63,12 +63,12 @@ Opções do menu:
 
 | Peça | Versão / ajuste | Função |
 |---|---|---|
-| **Kernel Linux** | 6.12.47 LTS | Conversa com o hardware |
+| **Kernel Linux** | 6.18.70 LTS | Conversa com o hardware |
 | **Ajustes do ScrapCade** | `PREEMPT`, 1000 Hz | Menos atraso no controle e no áudio |
-| **Drivers embutidos** | USB 1.1/2.0/3.0, SATA (AHCI), NVMe, cartão SD, exFAT, FAT, squashfs (zstd), OverlayFS, ISO9660, tela simples (`simpledrm`, a tela que a BIOS ou o UEFI montou) | Achar o pen drive e o HD em qualquer máquina |
-| **Drivers em módulo** | Vídeo: i915 (Intel), amdgpu e radeon (AMD), nouveau (NVIDIA; 3D até a GTX 750) e os das máquinas virtuais (bochs, QXL, virtio e VMware). Som: codecs HDA. Rede: cabo, Wi-Fi e USB | Só o da máquina é carregado |
-| **initrd próprio** | BusyBox + glibc, 1,4 MB | Acha o `tos.squashfs` e monta o sistema |
-| **tos.squashfs** | zstd, ~715 MB em 64 bits e ~485 MB em 32 bits | O sistema todo, somente leitura, com uma camada na memória |
+| **Drivers embutidos** | USB 1.1/2.0/3.0, SATA (AHCI), NVMe (também atrás do VMD), cartão SD, exFAT, FAT, squashfs (zstd), OverlayFS, ISO9660, tela simples (`simpledrm`, a tela que a BIOS ou o UEFI montou) | Achar o pen drive e o HD em qualquer máquina |
+| **Drivers em módulo** | Por tipo de peça, a partir da configuração do Arch Linux 6.18 (`scripts/gerar-drivers.py`): vídeo (i915 e xe da Intel; amdgpu e radeon da AMD, com as GCN 1 e 2 no radeon; nouveau da NVIDIA; e os das máquinas virtuais), som (HDA e SOF), rede por cabo, Wi-Fi e Bluetooth (também por USB), discos e cartões, controles, teclas e bateria de notebook, chips dos mini-PCs Atom, velocidade do processador e máquinas virtuais | Só o da máquina é carregado |
+| **initrd próprio** | BusyBox + glibc, 1,5 MB, com as correções de microcódigo Intel e AMD na frente (11 MB no total) | Acha o `tos.squashfs`, confere se ele tem os módulos do núcleo e monta o sistema |
+| **tos.squashfs** | zstd, ~835 MB em 64 bits e ~485 MB em 32 bits | O sistema todo, somente leitura, com uma camada na memória |
 
 Arquivos: `external/board/x86_64/initramfs/init` (initrd) e `external/board/x86_64/linux-tos.fragment` (drivers do kernel).
 
@@ -102,7 +102,9 @@ Arquivos: `external/board/x86_64/initramfs/init` (initrd) e `external/board/x86_
 | **eudev** | Detecta o hardware e carrega os drivers |
 | **D-Bus** | Comunicação entre serviços |
 | **ConnMan + wpa_supplicant** | Rede com cabo e Wi-Fi |
-| **linux-firmware** | Firmwares de Wi-Fi, rede e vídeo (redistribuíveis) |
+| **linux-firmware** | Os firmwares que os drivers pedem: Wi-Fi, rede, vídeo (inclusive o da NVIDIA), Bluetooth e som; só os redistribuíveis, com as licenças |
+| **intel-microcode e amd-ucode** | Correções do processador, aplicadas no começo do boot |
+| **sof-bin e alsa-ucm-conf** | Firmware do som SOF dos notebooks Intel e as receitas do ALSA |
 | **util-linux** | `sfdisk`, `blkid`, `partx` (partições) |
 | **exfatprogs, dosfstools** | Formatar SCRAP-DADOS (exFAT) e SCRAPCADE (FAT32) |
 | **iptables** | Firewall |
@@ -143,7 +145,7 @@ Scripts em `/usr/bin`:
 
 | Peça | Versão | Função |
 |---|---|---|
-| **Mesa** | 26.0.1 | OpenGL / OpenGL ES. Drivers: iris, crocus e i915 (Intel); radeonsi, r600 e r300 (AMD); nouveau (NVIDIA, com 3D até a GTX 750); llvmpipe (software); Vulkan ANV (Intel) e lavapipe. Na versão de 32 bits: i915, r300, r600, nouveau e llvmpipe |
+| **Mesa** | 26.0.1 | OpenGL / OpenGL ES. Drivers: iris, crocus e i915 (Intel); radeonsi, r600 e r300 (AMD); nouveau (NVIDIA); llvmpipe (software); Vulkan ANV (Intel), RADV (AMD), NVK (NVIDIA) e lavapipe; Zink (OpenGL por cima do Vulkan). Na versão de 32 bits: i915, r300, r600, nouveau e llvmpipe |
 | **LLVM** | 21.1.8 | Usado pelo llvmpipe e pelos drivers AMD |
 | **libdrm + GBM + EGL** | — | Desenho direto na tela (KMS), sem X |
 | **SDL2** | 2.32.10 | Janela, controle, teclado e som do ScrapCade |
@@ -153,8 +155,6 @@ Scripts em `/usr/bin`:
 
 **Para pesquisar:**
 
-- **Vulkan na AMD (RADV):** a Intel já tem o ANV. Deixa Dolphin, PCSX2 e N64 bem mais rápidos.
-- **Zink:** OpenGL por cima do Vulkan.
 - **SDL3:** sucessor, com API de GPU moderna.
 - **Shaders no ScrapCade:** desfoque real e brilho na capa (OpenGL ES direto).
 
@@ -244,8 +244,8 @@ Configuração central: `/usr/share/tos/retroarch.cfg`. Ela define:
 
 | Peça | Função |
 |---|---|
-| **X.org** + driver modesetting + libinput | Abre só quando começa um jogo de Xbox (xemu) ou PS3 (RPCS3), pelo `tos-jogar`, e fecha com ele |
-| **Mesa (GLX)** | OpenGL dentro do X para os dois emuladores |
+| **X.org** + driver modesetting com glamor (o X desenhando pela placa de vídeo) + libinput | Abre só quando começa um jogo de Xbox (xemu) ou PS3 (RPCS3), pelo `tos-jogar`, e fecha com ele |
+| **Mesa (GLX e Vulkan)** | OpenGL dentro do X para os dois emuladores, e o Vulkan do PS3 quando a placa tem |
 
 A versão de 32 bits não tem servidor X. Ficam só as bibliotecas do X que a libGL da Mesa usa: o RetroArch e os núcleos mupen64plus e vecx desenham pelo OpenGL de PC.
 
@@ -253,7 +253,6 @@ Os programas do antigo desktop (navegador, arquivos, editor de texto, planilha, 
 
 **Para pesquisar:**
 
-- **glamor** (o X desenhando pela placa de vídeo): o X abre sem ele, e então o xemu pode cair no desenho pelo processador numa placa de verdade. Ligar pede a libepoxy e um teste numa máquina com placa de vídeo.
 - **Wayland com cage** no lugar do X para os dois emuladores.
 
 ---
@@ -262,8 +261,9 @@ Os programas do antigo desktop (navegador, arquivos, editor de texto, planilha, 
 
 | Item | Tamanho |
 |---|---|
-| Sistema (`tos.squashfs`) | ~715 MB em 64 bits (com os emuladores pesados, o X do Xbox e do PS3 e os firmwares de Wi-Fi), ~485 MB em 32 bits |
-| `.iso` | ~730 MB em 64 bits, ~500 MB em 32 bits |
+| Sistema (`tos.squashfs`) | ~835 MB em 64 bits (com os emuladores pesados, o X do Xbox e do PS3, os firmwares e o Vulkan da AMD e da NVIDIA), ~485 MB em 32 bits |
+| `.iso` | ~860 MB em 64 bits, ~510 MB em 32 bits |
+| Limite | a construção para se o sistema, o núcleo e o initrd somarem mais de 950 MB |
 | `disk.img` | 1 GB (a SCRAPCADE; o resto do pen drive vira SCRAP-DADOS) |
 | Memória usada no menu | cerca de 100 a 150 MB |
 

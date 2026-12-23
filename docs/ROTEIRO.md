@@ -17,6 +17,7 @@ O que já entrou está no [CHANGELOG](../CHANGELOG.md). Aqui fica o que vem pela
 
 - **ScreenScraper** opcional, com a conta do usuário (descrições, logos, vídeos). A API pede uma credencial de desenvolvedor do projeto, que ainda falta pedir ao ScreenScraper.
 - **CD e DVD num leitor de verdade** (retorno pedido na [issue #1](https://github.com/thiagotechmaker/scrapcade.os/issues/1)): a v0.24 saiu sem nenhum console testado num leitor de verdade. Falta ver o jogo abrir pelo leitor em cada console, a troca de disco, o PC Engine CD com faixas de áudio e o aviso do CD de música.
+- **Driver oficial da NVIDIA**, para a velocidade cheia da GTX 900 em diante; falta uma placa NVIDIA para testar, e a licença dele pede o aceite de cada pessoa.
 - **Wii e 3DS num PC com placa de vídeo:** na máquina virtual o Wii fica carregando e o 3DS fica com a tela preta.
 - **Consoles sem jogo no teste da v0.22.2** (Master System, PC Engine, Atari, ColecoVision, MSX, C64, Amiga e outros): testar com homebrew de licença livre.
 - **Teste de cada console** com jogos de verdade (lista dos mais pesados por console no guia de testes), e ajuste dos que ficarem lentos.
