@@ -182,3 +182,5 @@ BR2_PACKAGE_LIBRETRO_VIRTUALJAGUAR=y
 BR2_PACKAGE_LIBRETRO_SCUMMVM=y
 BR2_PACKAGE_LIBRETRO_EASYRPG=y
 BR2_PACKAGE_EMUTOS_BIN=y
+# --- tos-video: o tos-jogar e o diagnostico sabem se o 3D sai da placa ou do processador
+BR2_PACKAGE_TOS_VIDEO=y

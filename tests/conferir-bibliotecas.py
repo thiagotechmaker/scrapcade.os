@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Confere o sistema compilado sem ligar nada: cada programa e biblioteca acha as bibliotecas que pede (NEEDED),
-# e cada nucleo do RetroArch acha os simbolos que precisa ja ao abrir. Pega o nucleo que compila mas nao abre
-# (v0.22: ScummVM sem a vorbisfile, PlayStation sem duas funcoes do leitor de CD; Citra, Flycast e PPSSPP com
-# bibliotecas internas que nao foram instaladas).
+# e cada nucleo do RetroArch e cada modulo do X acham os simbolos que precisam ja ao abrir. Pega o nucleo que compila
+# mas nao abre (v0.22: ScummVM sem a vorbisfile, PlayStation sem duas funcoes do leitor de CD; Citra, Flycast e PPSSPP
+# com bibliotecas internas que nao foram instaladas) e o driver do X que nao abre (v0.25: o modesetting sem a libgbm).
 #   python3 tests/conferir-bibliotecas.py output/x86_64/target     sai com 1 se achar problema
 import os, re, subprocess, sys
 
@@ -99,6 +99,27 @@ for f in nucleos:
     if re.search(r"GNU_STACK\s+(\S+\s+){5}RWE", seg):
         problemas += 1
         print(f"nucleo nao abre: {f} pede pilha executavel (ligar com -Wl,-z,noexecstack)")
+# 3) modulos do X: o Xorg abre cada um com o que ele ja carregou (o proprio Xorg e as bibliotecas dele) valendo para
+# todos. Com o glamor, o driver modesetting chama a libgbm sem pedir por ela, e com "-z now" ele nao abria: o X do Xbox
+# e do PS3 terminava com "no screens found".
+xorg = T + "/usr/bin/Xorg"
+modulos = []
+if os.path.exists(xorg):
+    gx = set(le(xorg)[2])
+    for l in fecho(xorg, set()): gx |= le(l)[2]
+    base = T + "/usr/lib/xorg/modules/"
+    for raiz_m, _, arquivos in os.walk(base):
+        for a in sorted(arquivos):
+            p = os.path.join(raiz_m, a)
+            if not a.endswith(".so") or os.path.islink(p): continue
+            modulos.append(p)
+            _, _, defs, und, imed = le(p)
+            tem = set(defs) | gx
+            for l in fecho(p, set()): tem |= le(l)[2]
+            graves = sorted(s for s in und - tem if s in imed)
+            if graves:
+                problemas += 1
+                print(f"modulo do X nao abre: {p[len(base):]} sem {', '.join(graves[:6])}{' ...' if len(graves) > 6 else ''}")
 # console sem nenhum nucleo instalado (o 32X na de 64 bits, na v0.22): a tabela e a do proprio menu
 raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(raiz + "/external/package/scrapcade/src/scrapcade.cpp", encoding="utf-8").read()
@@ -114,5 +135,5 @@ for c in consoles:
     if c in tabela and c not in SO_64 and not any(n in instalados for n in tabela[c]):
         problemas += 1
         print(f"console sem emulador: {c} (o menu procura {', '.join(tabela[c])})")
-print(f"bibliotecas: {len(nucleos)} nucleos conferidos, {problemas} problema(s)")
+print(f"bibliotecas: {len(nucleos)} nucleos e {len(modulos)} modulos do X conferidos, {problemas} problema(s)")
 sys.exit(1 if problemas else 0)

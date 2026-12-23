@@ -1,0 +1,26 @@
+#!/bin/sh
+# tos-rpcs3-desenho <config.yml> <Vulkan|OpenGL>: o desenho do RPCS3. Muda so o "Renderer:" do bloco "Video:" de
+# primeiro nivel: o "Audio:" tambem tem um Renderer, e o "Video:" tem chaves aninhadas (Vulkan: / Adapter:).
+# Sem o arquivo, cria; bloco sem a chave, poe a chave logo depois de "Video:"; sem o bloco, acrescenta no fim.
+# Outro valor: sai 2 sem mexer.
+f=$1 v=$2
+case "$v" in
+  Vulkan|OpenGL) ;;
+  *) echo "uso: tos-rpcs3-desenho <config.yml> <Vulkan|OpenGL>" >&2; exit 2 ;;
+esac
+[ -n "$f" ] || { echo "uso: tos-rpcs3-desenho <config.yml> <Vulkan|OpenGL>" >&2; exit 2; }
+if [ ! -f "$f" ]; then
+  printf 'Video:\n  Renderer: %s\n' "$v" > "$f"
+  exit
+fi
+# duas passadas no mesmo arquivo: a primeira ve se o bloco existe e se ja tem a chave; a segunda escreve
+awk -v v="$v" '
+  FNR == 1 { bloco = 0 }
+  /^[^ \t]/ { bloco = ($0 ~ /^Video:[ \t]*$/) }
+  NR == FNR { if (bloco) { video = 1; if ($0 ~ /^  Renderer:/) tem = 1 }; next }
+  bloco && /^  Renderer:/ { print "  Renderer: " v; next }
+  { print }
+  bloco && !tem && /^Video:[ \t]*$/ { print "  Renderer: " v }
+  END { if (!video) { print "Video:"; print "  Renderer: " v } }
+' "$f" "$f" > "$f.novo" || { rm -f "$f.novo"; exit 1; }
+if cmp -s "$f" "$f.novo"; then rm -f "$f.novo"; else mv "$f.novo" "$f"; fi

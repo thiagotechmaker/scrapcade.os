@@ -28,6 +28,8 @@ ESPERADO = [
      "consoles novos (v0.21 e v0.22) e CD de Sega CD: cada jogo na pasta certa"),
     (r"ps3: X abriu, sem biblioteca faltando", "PS3: o tos-jogar abre o X e o RPCS3 sem o desktop"),
     (r"xbox: X abriu, sem biblioteca faltando", "Xbox: o tos-jogar abre o X e o xemu sem o desktop"),
+    (r"ps3 sem vulkan de placa: OpenGL", "PS3 sem Vulkan de placa escolhe OpenGL"),
+    (r"xbox 3d: glamor, sem llvmpipe", "Xbox desenhado pela placa virtual com 3D"),
     (r"cpu fileira \(medio\): [1-4]?\d%", "fileira no médio sem aceleração de vídeo: parada, abaixo de 50% do processador"),
     (r"cpu fileira \(leve\): [1-4]?\d%", "fileira no leve: parada, abaixo de 50% do processador"),
     (r"perfil novo: desempenho (\d) \(medido \1\)", "perfil novo: o nível que o menu mediu, não o Fraco"),

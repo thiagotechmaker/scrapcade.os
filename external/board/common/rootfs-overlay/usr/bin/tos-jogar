@@ -100,6 +100,12 @@ EOF
     export XDG_CONFIG_HOME=$SC
     R3=$SC/rpcs3
     mkdir -p "$R3/input_configs/global"
+    # desenho do RPCS3: Vulkan so com placa de video que tenha Vulkan; sem ela (so o lavapipe, que desenha no
+    # processador, ou nenhum), OpenGL. A linha vai para o registro antes de conferir o firmware
+    v=$(/usr/bin/tos-video 2>/dev/null | sed -n 's/^vulkan=//p')
+    [ "$v" = placa ] && d=Vulkan || d=OpenGL
+    /usr/bin/tos-rpcs3-desenho "$R3/config.yml" $d
+    echo "ps3: desenho $d (vulkan: ${v:-nenhum})" >> "$LOGX"
     if [ ! -d "$R3/dev_flash/vsh/module" ] && [ ! -f "$B/PS3UPDAT.PUP" ]; then FALTA="PS3UPDAT.PUP (firmware oficial, do site da Sony)"; fi
     # controle: o primeiro que o ScrapCade viu (nome do SDL) vira o jogador 1 do RPCS3
     CTRL=$(head -1 /tmp/tos-controle-sdl 2>/dev/null)
@@ -123,6 +129,9 @@ EOF
     /usr/bin/tos-carregando 8
     /usr/bin/tos-sair-combo "$PROG" >> "$LOGX" 2>&1 &
     xinit "$CLIENTE" -- /usr/bin/Xorg :0 vt1 -nolisten tcp -keeptty >> "$LOGX" 2>&1
+    # do registro do X (fica no /tmp): se desenhou pela placa (glamor) e os erros, que dizem por que o X nao abriu
+    # (so as linhas de erro com a hora na frente: a legenda do comeco do registro fica de fora)
+    grep -E 'glamor|GLX: Initialized|] \(EE\)' /var/log/Xorg.0.log >> "$LOGX" 2>/dev/null
     [ $(( $(cut -d. -f1 /proc/uptime) - INICIO )) -lt 4 ] && echo "Esse jogo não abriu. Veja logs/$SIS.log" > /tmp/tos-nao-abriu
   fi
   /usr/bin/tos-carregando 5

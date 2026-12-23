@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # Confere que o S98diagnostico escreve o diagnostico inteiro mesmo quando quem o chamou termina antes do fim da espera,
-# a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir) e a do
-# microcodigo (as linhas "microcode:" do comeco do boot, que o tail dos avisos do kernel cortaria).
+# a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir), a do
+# microcodigo (as linhas "microcode:" do comeco do boot, que o tail dos avisos do kernel cortaria) e a do video 3D (a
+# saida do tos-video e se o X tem o modulo glamor).
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
 # do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal. Aqui um terminal falso faz o papel do tty1,
-# e um dmesg falso, o do nucleo.
+# um dmesg falso, o do nucleo, e um tos-video falso, o da imagem.
 #   python3 tests/teste-diagnostico.py        (TOS_SH=<sh> escolhe o shell, por exemplo o busybox da imagem)
 import os, pty, sys, tempfile, time
 
@@ -23,13 +24,21 @@ def caso(nome, ok, detalhe=""):
         print(f"FALHA: {nome} {detalhe}")
 
 
-def roda(d, dmesg):
-    """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado; devolve o
-    diagnostico escrito."""
+VIDEO = ("vulkan=placa\nvulkan_nome=AMD Radeon Graphics (RADV RENOIR)\n"
+         "opengl=placa\nopengl_nome=AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.61)\n")
+
+
+def roda(d, dmesg, glamor=False):
+    """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado e um tos-video
+    falso que imprime VIDEO; com glamor=True, o modulo glamor do X existe. Devolve o diagnostico escrito."""
     diag = os.path.join(d, "diagnostico.txt")
+    falso = os.path.join(d, "bin")
+    modulo = os.path.join(d, "libglamoregl.so")
     with open(S98) as f:
         script = f.read()
-    for velho, novo in (("sleep 15", "sleep 1"), ("/userdata/system/logs/diagnostico.txt", diag)):
+    for velho, novo in (("sleep 15", "sleep 1"), ("/userdata/system/logs/diagnostico.txt", diag),
+                        ("/usr/bin/tos-video", os.path.join(falso, "tos-video")),
+                        ("/usr/lib/xorg/modules/libglamoregl.so", modulo)):
         if velho not in script:
             print(f"FALHA: o S98diagnostico nao tem mais {velho!r}: ajuste o teste")
             sys.exit(1)
@@ -37,13 +46,17 @@ def roda(d, dmesg):
     copia = os.path.join(d, "S98diagnostico")
     with open(copia, "w") as f:
         f.write(script)
-    falso = os.path.join(d, "bin")
     os.mkdir(falso)
     with open(os.path.join(d, "dmesg.txt"), "w") as f:
         f.write(dmesg)
-    with open(os.path.join(falso, "dmesg"), "w") as f:
-        f.write(f'#!/bin/sh\ncat "{d}/dmesg.txt"\n')
-    os.chmod(os.path.join(falso, "dmesg"), 0o755)
+    with open(os.path.join(d, "video.txt"), "w") as f:
+        f.write(VIDEO)
+    for nome, texto in (("dmesg", "dmesg.txt"), ("tos-video", "video.txt")):
+        with open(os.path.join(falso, nome), "w") as f:
+            f.write(f'#!/bin/sh\ncat "{d}/{texto}"\n')
+        os.chmod(os.path.join(falso, nome), 0o755)
+    if glamor:
+        open(modulo, "w").close()
     ambiente = dict(os.environ, PATH=falso + os.pathsep + os.environ.get("PATH", ""))
     pid, mestre = pty.fork()
     if pid == 0:   # lider da sessao com o terminal falso como terminal de controle, como o tos-rcs com o tty1
@@ -78,6 +91,11 @@ caso("sem firmware faltando: nenhum", "== firmwares que faltaram\nnenhum\n== avi
      f"(arquivo: ...{texto[-300:]!r})")
 caso("sem linha do microcodigo: nenhuma", "== microcodigo\nnenhuma linha do nucleo\n== firmwares que faltaram" in texto,
      f"(arquivo: ...{texto[-300:]!r})")
+caso("sem o modulo glamor: nao", "== glamor no X: nao\n" in texto, f"(arquivo: {texto[:400]!r})")
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, glamor=True)
+caso("a saida do tos-video na secao do video 3D, e o glamor do X",
+     "== video 3D\n" + VIDEO + "== glamor no X: sim\n" in texto, f"(arquivo: {texto[:400]!r})")
 MICRO = ("[    0.000000] microcode: Current revision: 0x000000f4\n"
          "[    0.000000] microcode: Updated early from: 0x000000f0\n")
 DRM = "".join(f"[    6.{i:03d}] [drm] amdgpu 0000:03:00.0: linha {i}\n" for i in range(100))
