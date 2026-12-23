@@ -1,0 +1,7 @@
+# Firmwares avulsos do linux-firmware, etiqueta 20261124 (gitlab.com/kernel-firmware/linux-firmware): o sha256 que o
+# GitLab informa de cada arquivo (cabeçalho X-Gitlab-Content-Sha256 da API de arquivos do repositório)
+sha256  9e660e664024ca4a32d4e3d17c11b764c976c4c722b0f49d2df2833985830d77  iwlwifi-sc-a0-gf-a0-100.ucode
+sha256  2286de3c518e1a930503e4ccfd51add6b4aa3d8ec6db5194a0aac0850712b4e8  iwlwifi-sc-a0-wh-b0-101.ucode
+sha256  dbc2923b62a6fc9663b928719dd0504df6adba85a0f5b49e1482b7afbc4b36b7  xe3lpd_3002_dmc.bin
+sha256  3142c2732470e4edcdb68edf58cc505b581e38d56b3ec09c64eddcb1d5099507  rtl8761cu_config.bin
+sha256  525bfa5ab9a3ed74b788f9ac494467c522a436c1bc5290ebcb05c7f920533c09  rtl8761cu_fw.bin

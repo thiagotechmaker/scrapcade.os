@@ -1,15 +1,30 @@
 #!/usr/bin/env python3
-# Confere que o S98diagnostico escreve o diagnostico inteiro mesmo quando quem o chamou termina antes do fim da espera.
+# Confere que o S98diagnostico escreve o diagnostico inteiro mesmo quando quem o chamou termina antes do fim da espera,
+# e a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir).
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
-# do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal. Aqui um terminal falso faz o papel do tty1.
+# do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal. Aqui um terminal falso faz o papel do tty1,
+# e um dmesg falso, o do nucleo.
 #   python3 tests/teste-diagnostico.py        (TOS_SH=<sh> escolhe o shell, por exemplo o busybox da imagem)
 import os, pty, sys, tempfile, time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 S98 = os.path.join(AQUI, "..", "external", "board", "common", "rootfs-overlay", "etc", "init.d", "S98diagnostico")
 SH = os.environ.get("TOS_SH", "sh")
+falhas = 0
 
-with tempfile.TemporaryDirectory() as d:
+
+def caso(nome, ok, detalhe=""):
+    global falhas
+    if ok:
+        print(f"ok: {nome}")
+    else:
+        falhas += 1
+        print(f"FALHA: {nome} {detalhe}")
+
+
+def roda(d, dmesg):
+    """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado; devolve o
+    diagnostico escrito."""
     diag = os.path.join(d, "diagnostico.txt")
     with open(S98) as f:
         script = f.read()
@@ -21,9 +36,17 @@ with tempfile.TemporaryDirectory() as d:
     copia = os.path.join(d, "S98diagnostico")
     with open(copia, "w") as f:
         f.write(script)
+    falso = os.path.join(d, "bin")
+    os.mkdir(falso)
+    with open(os.path.join(d, "dmesg.txt"), "w") as f:
+        f.write(dmesg)
+    with open(os.path.join(falso, "dmesg"), "w") as f:
+        f.write(f'#!/bin/sh\ncat "{d}/dmesg.txt"\n')
+    os.chmod(os.path.join(falso, "dmesg"), 0o755)
+    ambiente = dict(os.environ, PATH=falso + os.pathsep + os.environ.get("PATH", ""))
     pid, mestre = pty.fork()
     if pid == 0:   # lider da sessao com o terminal falso como terminal de controle, como o tos-rcs com o tty1
-        os.execvp(SH, [SH, "-c", f'{SH} "{copia}" start > "{d}/boot.log" 2>&1 < /dev/null; exit 0'])
+        os.execvpe(SH, [SH, "-c", f'{SH} "{copia}" start > "{d}/boot.log" 2>&1 < /dev/null; exit 0'], ambiente)
     os.waitpid(pid, 0)   # o lider saiu: o nucleo mandou SIGHUP ao grupo do terminal
     texto = ""
     for _ in range(80):   # ate 8 s; a espera aqui e de 1 s
@@ -34,11 +57,24 @@ with tempfile.TemporaryDirectory() as d:
                 break
         time.sleep(0.1)
     os.close(mestre)
+    return texto
 
-if "== nucleo:" in texto and "== avisos do kernel" in texto:
-    print("ok: o diagnostico sai inteiro depois que quem o chamou termina")
-    print("diagnostico: conferido")
-    sys.exit(0)
-print(f"FALHA: o diagnostico nao saiu inteiro depois que quem o chamou terminou (arquivo: {texto[:120]!r})")
-print("diagnostico: 1 falha(s)")
-sys.exit(1)
+
+REDE = "[    5.000] r8169 0000:02:00.0 eth0: Link is Up - 1Gbps/Full\n"
+FALTOU = ("[    3.100] iwlwifi 0000:00:14.3: Direct firmware load for iwlwifi-sc-a0-wh-a0-c99.ucode failed with error -2\n"
+          "[    3.101] iwlwifi 0000:00:14.3: Direct firmware load for iwlwifi-sc-a0-wh-a0-c99.ucode failed with error -2\n"
+          "[    4.200] Bluetooth: hci0: Direct firmware load for rtl_bt/rtl8761cu_fw.bin failed with error -2\n" + REDE)
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, FALTOU)
+caso("o diagnostico sai inteiro depois que quem o chamou termina", "== nucleo:" in texto and "== avisos do kernel" in texto,
+     f"(arquivo: {texto[:120]!r})")
+caso("os firmwares que faltaram, um por linha e sem repetir",
+     "== firmwares que faltaram\niwlwifi-sc-a0-wh-a0-c99.ucode\nrtl_bt/rtl8761cu_fw.bin\n== avisos do kernel" in texto,
+     f"(arquivo: ...{texto[-300:]!r})")
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE)
+caso("sem firmware faltando: nenhum", "== firmwares que faltaram\nnenhum\n== avisos do kernel" in texto,
+     f"(arquivo: ...{texto[-300:]!r})")
+
+print("diagnostico: conferido" if falhas == 0 else f"diagnostico: {falhas} falha(s)")
+sys.exit(1 if falhas else 0)

@@ -35,6 +35,7 @@ jobs:
           sh tests/teste-par.sh
           python3 tests/teste-gerar-drivers.py
           python3 tests/teste-diagnostico.py
+          python3 tests/teste-firmware.py
 
       - name: Versao (SemVer) e CHANGELOG
         run: |
