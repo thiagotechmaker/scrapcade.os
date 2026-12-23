@@ -26,6 +26,7 @@ jobs:
         run: |
           sh tests/teste-disco-saves.sh
           sh tests/teste-tela.sh
+          python3 tests/teste-cobertura.py
 
       - name: Versao (SemVer) e CHANGELOG
         run: |

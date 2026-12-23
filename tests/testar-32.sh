@@ -97,6 +97,10 @@ cat $R | grep "^tela\|^jogo"
 # nucleo que compila mas nao abre (biblioteca ou simbolo faltando)
 /usr/bin/python3 "$TOS/tests/conferir-bibliotecas.py" "$TOS/output/i686/target" > teste/bibliotecas-32.txt || falhas=$((falhas+1))
 tee -a $R < teste/bibliotecas-32.txt | grep -v "^aviso"
+# cobertura: drivers, firmwares e Vulkan contra a lista publica de pecas; falha se uma medida piorar
+/usr/bin/python3 "$TOS/tests/cobertura.py" "$TOS/output/i686" --arch i686 \
+  --anterior "$TOS/tests/dados/cobertura-anterior.txt" > teste/cobertura-32.txt 2>&1 || falhas=$((falhas+1))
+tee -a $R < teste/cobertura-32.txt
 if [ $falhas -eq 0 ]; then
   cat $I/atualizacao/BUILD_ID > teste/aprovado-32
   echo "APROVADO 32 bits: compilacao $(cat teste/aprovado-32)"
