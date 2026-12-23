@@ -184,3 +184,6 @@ BR2_PACKAGE_LIBRETRO_EASYRPG=y
 BR2_PACKAGE_EMUTOS_BIN=y
 # --- tos-video: o tos-jogar e o diagnostico sabem se o 3D sai da placa ou do processador
 BR2_PACKAGE_TOS_VIDEO=y
+# --- som de reserva (S12som): firmware do processador de som da Intel (SOF) e as receitas do ALSA (UCM) dele
+BR2_PACKAGE_SOF_BIN=y
+BR2_PACKAGE_ALSA_UCM_CONF=y

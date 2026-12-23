@@ -67,7 +67,12 @@ CONFIG_SND_HDA_CODEC_ANALOG=m
 CONFIG_SND_HDA_CODEC_CIRRUS=m
 CONFIG_SND_HDA_CODEC_CA0132=m
 CONFIG_SND_INTEL8X0=m
-CONFIG_SND_HDA_INTEL=y
+# o HDA e a escolha entre ele e o processador de som da Intel (dsp_driver) como modulos: o S12som recarrega os dois no
+# modo automatico quando o HDA so acha o HDMI (o dsp_driver so muda ao carregar o modulo); com o HDA em modulo, o
+# leitor generico de codecs da linux.config tambem vira modulo
+CONFIG_SND_HDA_INTEL=m
+CONFIG_SND_INTEL_DSP_CONFIG=m
+CONFIG_SND_HDA_GENERIC=m
 CONFIG_EFIVAR_FS=y
 
 # --- rede: cabo (PCs e notebooks), USB (adaptadores e celular roteando) e Wi-Fi de varias marcas e epocas

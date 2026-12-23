@@ -19,6 +19,8 @@ ESPERADO = [
     (r"samba desligado: fechada", "desligar o Samba"), (r"samba religado: aberta", "religar o Samba"),
     (r"ssh ligado: aberta", "ligar o SSH"), (r"ssh desligado de novo: fechada", "desligar o SSH"),
     (r"som: tocou", "som pelo PipeWire"),
+    (r"som: saida analog-stereo", "o HDA continua com o nome de saida de hoje (analog-stereo), sem recarga do S12som"),
+    (r"som: HDA sem as receitas do ALSA", "a regra 51 do WirePlumber deixa o cartao do HDA sem UCM"),
     (r"copia dos saves no pen drive: [1-9]", "copia dos saves no pen drive"),
     (r"ota baixou: 1", "atualizacao: baixou a versao nova"),
     (r"ota anterior guardada: sim", "atualizacao: guardou a versao anterior"),

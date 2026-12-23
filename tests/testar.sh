@@ -177,14 +177,24 @@ W=http://127.0.0.1:18080
 # o que ficou gravado na SCRAP-DADOS (perfil, preferencias, jogos)
 log "disco particoes: $(rotulos $D)"
 for tentativa in 1 2; do   # o QEMU as vezes cai ao ligar ("dumped core"): uma segunda tentativa
-  D=teste/t-som.img; cp $I/disk.img $D; truncate -s 3G $D
+  D=teste/t-som.img; cp $I/disk.img $D; truncate -s 3G $D; rm -f teste/t-som-diagnostico.txt
   ( sleep 30; senha; sleep 60; k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
-    opt 30; k left; sleep 2; shot p_volume; k ret; sleep 4; echo quit ) | timeout 300 $Q $EFI -drive file=$D,format=raw,if=virtio     -audiodev wav,id=s0,path=$TOS/teste/som2.wav -device intel-hda -device hda-output,audiodev=s0 > teste/q7.log 2>&1
+    opt 30; k left; sleep 2; shot p_volume; k ret; sleep 4
+    # o diagnostico (escrito 15 s depois do boot) diz o que o S12som decidiu e o que o PipeWire montou
+    curl -sf -m 10 "$W/fs/baixar?p=$(enc Registros/diagnostico.txt)" > teste/t-som-diagnostico.txt
+    echo quit ) | timeout 300 $Q $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080 \
+    -audiodev wav,id=s0,path=$TOS/teste/som2.wav -device intel-hda -device hda-output,audiodev=s0 > teste/q7.log 2>&1
   [ -s teste/som2.wav ] && [ -f teste/z_p_volume.ppm ] && break
   log "som: QEMU caiu (tentativa $tentativa), repetindo"
 done
 log "som: $(python3 -c 'import wave,struct,sys
 w=wave.open(sys.argv[1]);d=w.readframes(w.getnframes());s=struct.unpack("<%dh"%(len(d)//2),d[:len(d)//2*2]);print("tocou" if max(map(abs,s or [0]))>1000 else "silencio")' teste/som2.wav)"
+# o HDA da QEMU (codec hda-output, de fora da Intel) fica no driver classico, sem recarga, e o cartao dele sem as receitas
+# do ALSA (regra 51 do WirePlumber): a saida continua com o nome de sempre (analog-stereo)
+s=$(sed -n '/^== som/,/^== rede/p' teste/t-som-diagnostico.txt 2>/dev/null)
+log "som: diagnostico: $(echo "$s" | grep -E '^reserva:|alsa_output|alsa_card' | sed 's/^[^a-z]*//' | tr '\n' ';')"
+echo "$s" | grep -q '^reserva: nada: tem codec analogico' && echo "$s" | grep -q 'alsa_output\..*\.analog-stereo' && log "som: saida analog-stereo"
+echo "$s" | grep -q 'alsa_card.*api.alsa.use-ucm="false"' && log "som: HDA sem as receitas do ALSA"
 # ---------------------------------------------------------------- Xbox e PS3: o X abre so para os dois emuladores
 # Arquivos falsos (bytes aleatorios criados agora e um HD vazio do qemu-img; nada da Microsoft ou da Sony). O que aprova e o
 # registro que o tos-jogar grava em logs/<sistema>.log (saida do xinit): o X abriu, o emulador ligou dentro dele e nenhum

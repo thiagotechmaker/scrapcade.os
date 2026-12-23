@@ -1,0 +1,76 @@
+#!/bin/sh
+# ScrapCade OS: o som Intel liga pelo driver classico (HDA), que funciona na grande maioria dos PCs
+# (/lib/modprobe.d/tos-som.conf). Notebook com o alto-falante e o microfone no processador de som da Intel
+# (SoundWire, microfone digital) so ve o HDMI pelo HDA e fica mudo: nesse caso este servico recarrega o som no modo
+# automatico do nucleo, que escolhe o driver com processador de som (SOF, firmware do pacote sof-bin), uma vez por
+# partida. A decisao fica em /run/tos-som.txt (o diagnostico mostra).
+#   S12som start      decide, anota e recarrega se for o caso
+#   S12som decidir    so imprime a decisao: "recarregar" ou "nada: <motivo>"
+# TOS_RAIZ (teste) poe uma raiz falsa na frente do /proc, do /sys e do /run.
+R=${TOS_RAIZ:-}
+PCI=$R/sys/bus/pci/devices
+
+driver() { l=$(readlink "$1/driver" 2>/dev/null); echo "${l##*/}"; }
+tem_cartao() { for c in "$1"/sound/card*; do [ -e "$c" ] && return 0; done; return 1; }
+falta_cartao() {   # aparelho no driver HDA ainda sem cartao: o HDA procura os codecs depois de ligar
+  for a in "$PCI"/*; do
+    [ "$(driver "$a")" = snd_hda_intel ] && ! tem_cartao "$a" && return 0
+  done
+  return 1
+}
+
+decidir() {
+  if [ -e "$R/run/tos-som-tentou" ]; then echo "nada: ja tentou nesta partida"; return; fi
+  # ate 10 s pelos cartoes do HDA: os codecs deles decidem, e o S36som liga as saidas de cada cartao que ja existe
+  # (o HDA agora e modulo, carregado pelo udev). O cartao do SOF e do som AMD fica num aparelho filho: nao espera.
+  n=0
+  while [ $n -lt 10 ] && falta_cartao; do sleep 1; n=$((n + 1)); done
+  for f in "$R"/proc/asound/card*/codec#*; do   # codec que nao e da Intel, da AMD nem da NVIDIA (essas so fazem o HDMI)
+    v=$(sed -n 's/^Vendor Id: *0x\(....\).*/\1/p' "$f" 2>/dev/null)
+    case "$v" in ""|8086|1002|10de) ;; *) echo "nada: tem codec analogico"; return ;; esac
+  done
+  dsp=nao; amd=nao
+  for a in "$PCI"/*; do
+    case "$(cat "$a/vendor" 2>/dev/null):$(cat "$a/class" 2>/dev/null)" in
+      0x8086:0x040100|0x8086:0x040380) dsp=sim ;;   # som Intel com processador de som (0x040300 e o HDA comum)
+      0x1022:0x0480*|0x1022:0x0403*) amd=sim ;;
+    esac
+  done
+  if [ $dsp = sim ]; then echo recarregar
+  elif [ $amd = sim ]; then echo "nada: AMD ja usa o modo automatico"
+  else echo "nada: sem processador de som Intel"
+  fi
+}
+
+tira() (   # tira o modulo e, antes, quem usa ele, de cima para baixo
+  for h in "$R/sys/module/$1"/holders/*; do
+    [ -e "$h" ] && tira "${h##*/}"
+  done
+  [ -d "$R/sys/module/$1" ] && rmmod "$1" > /dev/null 2>&1
+  exit 0
+)
+
+start() {
+  d=$(decidir)
+  echo "$d" > "$R/run/tos-som.txt"
+  [ "$d" = recarregar ] || return 0
+  : > "$R/run/tos-som-tentou"
+  # o modo automatico (dsp_driver=0) para o resto da partida, na frente do /lib/modprobe.d para a libkmod; o
+  # modprobe da imagem (busybox) nao le o /run e o udev le a configuracao so ao ligar: a opcao vai tambem no modprobe
+  mkdir -p "$R/run/modprobe.d"
+  echo "options snd-intel-dspcfg dsp_driver=0" > "$R/run/modprobe.d/tos-som.conf"
+  tira snd_intel_dspcfg
+  modprobe snd_intel_dspcfg dsp_driver=0 > /dev/null 2>&1
+  for a in "$PCI"/*; do   # cada aparelho de som PCI de volta ao udev (tirar o HDA solta tambem o HDMI das placas de video)
+    case "$(cat "$a/class" 2>/dev/null)" in
+      0x0401*|0x0403*) udevadm trigger --action=add --subsystem-match=pci --sysname-match="${a##*/}" > /dev/null 2>&1 ;;
+    esac
+  done
+  udevadm settle -t 10 > /dev/null 2>&1
+}
+
+case "$1" in
+  start) start ;;
+  decidir) decidir ;;
+esac
+exit 0

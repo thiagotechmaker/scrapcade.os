@@ -202,3 +202,6 @@ BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ZINK=y
 BR2_PACKAGE_LIBEPOXY=y
 # --- tos-video: o tos-jogar e o diagnostico sabem se o 3D sai da placa ou do processador
 BR2_PACKAGE_TOS_VIDEO=y
+# --- som de reserva (S12som): firmware do processador de som da Intel (SOF) e as receitas do ALSA (UCM) dele
+BR2_PACKAGE_SOF_BIN=y
+BR2_PACKAGE_ALSA_UCM_CONF=y

@@ -1,0 +1,8 @@
+config BR2_PACKAGE_SOF_BIN
+	bool "sof-bin"
+	depends on BR2_i386 || BR2_x86_64
+	help
+	  Firmware e topologias do processador de som da Intel (Sound Open Firmware, SOF), da pagina de versoes do
+	  sof-bin. Sem eles, o driver SOF (notebooks com SoundWire ou microfone digital) nao toca.
+
+	  https://github.com/thesofproject/sof-bin
