@@ -1,0 +1,4 @@
+# calculado aqui: o download junta o código da etiqueta v0.29.4 e as bibliotecas do Cargo.lock
+sha256  8e2a32794ec3e56fa8bb37d80146af79ebaf6507b0a53ea1aa34ff9b405670c9  cbindgen-0.29.4-cargo4.tar.gz
+# igual ao LICENSE da etiqueta no GitHub
+sha256  1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5  LICENSE
