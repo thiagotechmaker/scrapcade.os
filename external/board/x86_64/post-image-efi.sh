@@ -106,3 +106,6 @@ else
   cp "$BINARIES_DIR/scrapcade-os-$VER-x86_64.iso" "$U/scrapcade-os-v$VER-pc-64bits.iso"
   ( cd "$U" && sha256sum tos.squashfs bzImage initrd.gz scrapcade-os-v$VER-pc-64bits.iso > SHA256SUMS )
 fi
+# ScrapCade: o sistema cabe na particao de 2 GB junto com a versao anterior (ate 950000000 bytes); se passar, a
+# construcao para aqui
+sh "$B/conferir-tamanho.sh" "$U"
