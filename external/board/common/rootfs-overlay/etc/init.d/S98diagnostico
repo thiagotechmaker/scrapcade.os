@@ -3,6 +3,7 @@
 # (ajuda a descobrir driver que falta: o usuario copia o arquivo para o PC ou baixa pela pagina, em Registros)
 [ "$1" = start ] || exit 0
 (
+  trap '' HUP   # o tos-rcs segura o tty1: quando ele termina, o nucleo manda SIGHUP ao grupo, e a espera morria junto
   sleep 15
   D=/userdata/system/logs/diagnostico.txt
   {
