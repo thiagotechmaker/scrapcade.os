@@ -5,7 +5,8 @@
 # saida do tos-video e se o X tem o modulo glamor) e a do som (os cartoes e os codecs do ALSA, a decisao do S12som e as
 # saidas do PipeWire).
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
-# do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal. Aqui um terminal falso faz o papel do tty1,
+# do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal, as vezes antes de o subshell da espera
+# comecar (o PC ocupado no boot: um caso atrasa o comeco dele). Aqui um terminal falso faz o papel do tty1,
 # um dmesg falso, o do nucleo, um tos-video falso, o da imagem, e um wpctl falso, o do PipeWire.
 #   python3 tests/teste-diagnostico.py        (TOS_SH=<sh> escolhe o shell, por exemplo o busybox da imagem)
 import os, pty, sys, tempfile, time
@@ -45,11 +46,12 @@ INSPECT = ('id 45, type PipeWire:Interface:Device\n    api.acp.auto-port = "fals
            '  * device.name = "alsa_card.pci-0000_00_1f.3"\n')
 
 
-def roda(d, dmesg, glamor=False, som=False):
+def roda(d, dmesg, glamor=False, som=False, atraso=False):
     """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado, um tos-video
     falso que imprime VIDEO e um wpctl falso; com glamor=True, o modulo glamor do X existe; com som=True, o ALSA tem
-    CARTOES e CODECS, o S12som decidiu e o wpctl mostra WPCTL (so com o PipeWire do sistema, em /run/pipewire).
-    Devolve o diagnostico escrito."""
+    CARTOES e CODECS, o S12som decidiu e o wpctl mostra WPCTL (so com o PipeWire do sistema, em /run/pipewire); com
+    atraso=True, o subshell da espera so comeca meio segundo depois de nascer, quando quem o chamou ja saiu (o PC
+    ocupado no boot). Devolve o diagnostico escrito."""
     diag = os.path.join(d, "diagnostico.txt")
     falso = os.path.join(d, "bin")
     modulo = os.path.join(d, "libglamoregl.so")
@@ -64,6 +66,11 @@ def roda(d, dmesg, glamor=False, som=False):
             print(f"FALHA: o S98diagnostico nao tem mais {velho!r}: ajuste o teste")
             sys.exit(1)
         script = script.replace(velho, novo)
+    if atraso:
+        if script.count("\n(\n") != 1:
+            print("FALHA: o S98diagnostico nao abre mais a espera com '(' numa linha so: ajuste o teste")
+            sys.exit(1)
+        script = script.replace("\n(\n", "\n(\n  sleep 0.5\n")
     copia = os.path.join(d, "S98diagnostico")
     with open(copia, "w") as f:
         f.write(script)
@@ -156,6 +163,10 @@ caso("a secao do som: os cartoes, cada codec, a decisao do S12som, as saidas do 
      "aparelhos do PipeWire (receitas do ALSA: api.alsa.use-ucm):\n"
      '  alsa_card.pci-0000_00_1f.3: api.alsa.card.name="HDA Intel PCH" api.alsa.use-ucm="false"\n== rede' in texto,
      f"(arquivo: {texto[:1400]!r})")
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, atraso=True)
+caso("a espera que so comeca depois que quem a chamou saiu nao morre com o SIGHUP",
+     "== nucleo:" in texto and "== avisos do kernel" in texto, f"(arquivo: {texto[:120]!r})")
 
 print("diagnostico: conferido" if falhas == 0 else f"diagnostico: {falhas} falha(s)")
 sys.exit(1 if falhas else 0)
