@@ -3,13 +3,13 @@
 # a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir), a do
 # microcodigo (as linhas "microcode:" do comeco do boot, que o tail dos avisos do kernel cortaria), a do video 3D (a
 # saida do tos-video e se o X tem o modulo glamor) e a do som (os cartoes e os codecs do ALSA, a decisao do S12som e as
-# saidas do PipeWire).
+# saidas do PipeWire), e a dos discos (cada um de /sys/block, menos loop, ram e zram).
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
 # do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal, as vezes antes de o subshell da espera
 # comecar (o PC ocupado no boot: um caso atrasa o comeco dele). Aqui um terminal falso faz o papel do tty1,
-# um dmesg falso, o do nucleo, um tos-video falso, o da imagem, e um wpctl falso, o do PipeWire.
+# um dmesg falso, o do nucleo, um tos-video falso, o da imagem, e um wpctl falso, o do PipeWire, e uma pasta falsa, o /sys/block.
 #   python3 tests/teste-diagnostico.py        (TOS_SH=<sh> escolhe o shell, por exemplo o busybox da imagem)
-import os, pty, sys, tempfile, time
+import os, pty, re, sys, tempfile, time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 S98 = os.path.join(AQUI, "..", "external", "board", "common", "rootfs-overlay", "etc", "init.d", "S98diagnostico")
@@ -44,14 +44,21 @@ WPCTL = ("PipeWire 'pipewire-0' [1.2.8, root@scrapcade, cookie:1234]\n"
 INSPECT = ('id 45, type PipeWire:Interface:Device\n    api.acp.auto-port = "false"\n'
            '    api.alsa.card.name = "HDA Intel PCH"\n    api.alsa.path = "hw:0"\n    api.alsa.use-ucm = "false"\n'
            '  * device.name = "alsa_card.pci-0000_00_1f.3"\n')
+# nome: (setores de 512 bytes, removivel, arquivo do modelo em device/, o modelo como o nucleo mostra)
+BLOCOS = {"loop0": (2048, 0, None, None), "ram0": (8192, 0, None, None), "zram0": (1048576, 0, None, None),
+          "mmcblk0": (131072, 0, "name", "SD64G"),
+          "nvme0n1": (1000215216, 0, "model", "Samsung SSD 970 EVO Plus 500GB          "),
+          "sda": (125829120, 1, "model", "Ultra           "), "vda": (6291456, 0, None, None)}
+DISCOS = ("mmcblk0 0.1 removivel=0 SD64G\nnvme0n1 512.1 removivel=0 Samsung SSD 970 EVO Plus 500GB\n"
+          "sda 64.4 removivel=1 Ultra\nvda 3.2 removivel=0")
 
 
-def roda(d, dmesg, glamor=False, som=False, atraso=False):
+def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False):
     """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado, um tos-video
     falso que imprime VIDEO e um wpctl falso; com glamor=True, o modulo glamor do X existe; com som=True, o ALSA tem
     CARTOES e CODECS, o S12som decidiu e o wpctl mostra WPCTL (so com o PipeWire do sistema, em /run/pipewire); com
     atraso=True, o subshell da espera so comeca meio segundo depois de nascer, quando quem o chamou ja saiu (o PC
-    ocupado no boot). Devolve o diagnostico escrito."""
+    ocupado no boot); com discos=True, o /sys/block (sempre falso) tem os BLOCOS. Devolve o diagnostico escrito."""
     diag = os.path.join(d, "diagnostico.txt")
     falso = os.path.join(d, "bin")
     modulo = os.path.join(d, "libglamoregl.so")
@@ -66,6 +73,8 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False):
             print(f"FALHA: o S98diagnostico nao tem mais {velho!r}: ajuste o teste")
             sys.exit(1)
         script = script.replace(velho, novo)
+    blocos = os.path.join(d, "block")
+    script = script.replace("/sys/block", blocos)   # sem a conferencia acima: e a secao nova (sem ela, o caso dos discos falha)
     if atraso:
         if script.count("\n(\n") != 1:
             print("FALHA: o S98diagnostico nao abre mais a espera com '(' numa linha so: ajuste o teste")
@@ -102,6 +111,15 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False):
             f.write(WPCTL)
         with open(os.path.join(d, "inspect.txt"), "w") as f:
             f.write(INSPECT)
+    if discos:
+        for nome, (setores, removivel, arquivo, modelo) in BLOCOS.items():
+            os.makedirs(os.path.join(blocos, nome, "device"))
+            for a, v in (("size", setores), ("removable", removivel)):
+                with open(os.path.join(blocos, nome, a), "w") as f:
+                    f.write(f"{v}\n")
+            if arquivo:
+                with open(os.path.join(blocos, nome, "device", arquivo), "w") as f:
+                    f.write(modelo + "\n")
     if glamor:
         open(modulo, "w").close()
     ambiente = dict(os.environ, PATH=falso + os.pathsep + os.environ.get("PATH", ""))
@@ -163,6 +181,11 @@ caso("a secao do som: os cartoes, cada codec, a decisao do S12som, as saidas do 
      "aparelhos do PipeWire (receitas do ALSA: api.alsa.use-ucm):\n"
      '  alsa_card.pci-0000_00_1f.3: api.alsa.card.name="HDA Intel PCH" api.alsa.use-ucm="false"\n== rede' in texto,
      f"(arquivo: {texto[:1400]!r})")
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, discos=True)
+s = re.search(r"== discos\n(.*?)\n== ", texto, re.S)
+caso("os discos: um por linha, com o tamanho em GB, se e removivel e o modelo, sem loop, ram e zram",
+     s is not None and s.group(1) == DISCOS, f"(secao: {s.group(1) if s else None!r})")
 with tempfile.TemporaryDirectory() as d:
     texto = roda(d, REDE, atraso=True)
 caso("a espera que so comeca depois que quem a chamou saiu nao morre com o SIGHUP",

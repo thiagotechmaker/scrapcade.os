@@ -23,16 +23,16 @@ TIPOS = [
     ("chips dos tablets e mini-PCs Atom", ("drivers/pinctrl/intel/", "drivers/mfd/", "drivers/i2c/busses/",
                                            "drivers/extcon/", "drivers/dma/dw/", "drivers/gpio/")),
     ("frequencia do processador", ("drivers/cpufreq/", "drivers/powercap/")),
-    ("maquinas virtuais", ("drivers/virtio/", "drivers/hv/", "drivers/net/hyperv/", "drivers/net/vmxnet3/",
-                           "drivers/virt/vboxguest/")),
+    ("maquinas virtuais", ("drivers/virtio/", "drivers/hv/", "drivers/net/hyperv/", "drivers/virt/vboxguest/")),
 ]
 PARTIDA = "embutidos para a partida (USB e discos)"   # embutidos fora dos caminhos acima
 DEPENDENCIAS = "dependencias do que o Arch liga"      # o que o fechamento acrescenta fora dos caminhos acima
 AVULSAS = {
     **dict.fromkeys(("ACPI_AC", "ACPI_BATTERY", "ACPI_BUTTON", "ACPI_VIDEO", "ACPI_FAN", "ACPI_THERMAL", "ACPI_TAD"),
                     "teclas, bateria e energia de notebook"),
-    **dict.fromkeys(("VIRTIO_NET", "VIRTIO_BLK", "SCSI_VIRTIO", "VMW_PVSCSI", "HYPERV_STORAGE", "HYPERV_KEYBOARD",
-                     "MOUSE_PS2_VMMOUSE", "VBOXSF_FS"), "maquinas virtuais"),
+    # com o Kconfig numa pasta de cima (drivers/net/Kconfig, drivers/block/Kconfig...), fora dos caminhos dos tipos
+    **dict.fromkeys(("VIRTIO_NET", "VMXNET3", "VIRTIO_BLK", "SCSI_VIRTIO", "VMW_PVSCSI", "HYPERV_STORAGE",
+                     "HYPERV_KEYBOARD", "MOUSE_PS2_VMMOUSE", "VBOXSF_FS"), "maquinas virtuais"),
     "BLK_DEV_SR": "discos, cartoes e leitores",
 }
 # rede de servidor: pastas inteiras, e pastas que dividem o Kconfig com outros drivers (saem pelo Makefile de cima)

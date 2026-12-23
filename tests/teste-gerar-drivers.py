@@ -21,6 +21,7 @@ KCONFIG = {
     "drivers/net/ethernet/intel/Makefile": "obj-$(CONFIG_E1000E) += e1000e/\nobj-$(CONFIG_ICE) += ice/\n",
     "drivers/acpi/Kconfig": "config ACPI_BATTERY\n\ttristate \"bateria\"\n\nconfig ACPI_DEBUG\n\tbool \"debug\"\n",
     "drivers/nvme/host/Kconfig": "config BLK_DEV_NVME\n\ttristate \"nvme\"\n",
+    "drivers/net/Kconfig": "config VMXNET3\n\ttristate \"vmxnet3\"\n\nconfig TUN\n\ttristate \"tun\"\n",
 }
 ARCH = """#
 # Automatically generated file; DO NOT EDIT.
@@ -42,6 +43,8 @@ CONFIG_ICE_SWITCHDEV=y
 CONFIG_ACPI_BATTERY=m
 CONFIG_ACPI_DEBUG=y
 CONFIG_BLK_DEV_NVME=m
+CONFIG_VMXNET3=m
+CONFIG_TUN=m
 """
 falhas = 0
 
@@ -97,6 +100,13 @@ with tempfile.TemporaryDirectory() as d:
     confere("o linux-tos.fragment manda (QUX)", sem("CONFIG_QUX"), mostra)
     confere("opcao avulsa (ACPI_BATTERY) entra, o resto de drivers/acpi nao",
             tem("CONFIG_ACPI_BATTERY=m") and sem("CONFIG_ACPI_DEBUG"), mostra)
+    def secao(nome):   # as linhas CONFIG_ da secao "# --- <nome> (N opcoes)" do fragmento
+        i = next((n for n, l in enumerate(linhas) if l.startswith(f"# --- {nome} (")), len(linhas))
+        fim = next((n for n in range(i + 1, len(linhas)) if linhas[n].startswith("# ---")), len(linhas))
+        return [l for l in linhas[i + 1:fim] if l.startswith("CONFIG_")]
+
+    confere("placa de rede da VMware (VMXNET3, Kconfig em drivers/net) nas maquinas virtuais; o resto de drivers/net nao",
+            "CONFIG_VMXNET3=m" in secao("maquinas virtuais") and sem("CONFIG_TUN"), mostra)
     confere("cabecalho com a versao do Arch e o aviso",
             any("6.18.68" in l for l in linhas[:6]) and any("gerado" in l for l in linhas[:6]), mostra)
     confere("resumo no fim", any(l.startswith("# resumo") for l in linhas[-15:]), mostra)

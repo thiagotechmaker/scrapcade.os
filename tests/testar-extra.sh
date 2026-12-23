@@ -1,7 +1,9 @@
 #!/bin/bash
 # Parte 2 dos testes automaticos (chamada pelo tests/testar.sh): pen drive USB com jogo e imagem (navegador de
 # arquivos, tema proprio), criar e apagar perfil, pergunta de instalar no HD e atualizacao de ponta a ponta com
-# um servidor falso. Usa as funcoes e variaveis do testar.sh (k, shot, senha, opt, fecha, log, Q, EFI, I, TOS).
+# um servidor falso; a rede com cada modelo de placa, discos NVMe, SATA e cartao, e a atualizacao que volta
+# sozinha (nucleo errado, sem a SCRAP-DADOS e o Sistema anterior). Usa as funcoes e variaveis do testar.sh
+# (k, shot, senha, opt, fecha, log, Q, EFI, I, TOS).
 
 usbpen() {   # pen drive de jogos (FAT32) com um jogo numa pasta e uma imagem para tema
   rm -f "$1"; truncate -s 64M "$1"; mkfs.vfat -n JOGOS "$1" >/dev/null
@@ -116,6 +118,188 @@ B=$(mdir -b -i $D@@$O ::boot 2>/dev/null)
 # pen drive de 1 GB (como os antigos): a anterior vai para a SCRAP-DADOS e fica um aviso no lugar (tos-anterior-nos-dados)
 log "ota anterior guardada: $(echo "$B" | grep -qE 'tos-anterior.squashfs|tos-anterior-nos-dados' && echo sim || echo nao)"
 log "ota confirmada: $(echo "$B" | grep -q tos-testando && echo nao || echo sim)"
+
+# ---------------------------------------------------------------- ajudantes dos blocos de rede, discos e atualizacao
+W=http://127.0.0.1:18082   # porta propria: a parte principal pode rodar ao mesmo tempo
+pagina() { curl -s -m 3 -o /dev/null -w '%{http_code}' "$W/"; }
+espera_pagina() {   # espera_pagina <segundos>: ate a pagina do sistema responder
+  local i; for i in $(seq $(( $1 / 3 ))); do [ "$(pagina)" = 200 ] && return 0; sleep 3; done; return 1; }
+espera_pagina_cair() {   # espera_pagina_cair <segundos>: ate a pagina parar de responder (o sistema reiniciando)
+  local i; for i in $(seq $(( $1 / 3 ))); do [ "$(pagina)" = 200 ] || return 0; sleep 3; done; return 1; }
+foto() { echo "screendump $TOS/teste/foto-$1.ppm"; }   # fora das telas comparadas (z_*): para olhar quando falha
+servidor() {   # servidor <pasta>: o servidor falso da atualizacao (10.0.2.2:18099 de dentro da maquina virtual)
+  ( cd "$1" && exec python3 -m http.server 18099 --bind 127.0.0.1 > /tmp/scrapcade-ota.log 2>&1 ) & SRV=$!; sleep 1; }
+anuncia() {   # anuncia <pasta> <BUILD_ID>: a versao nova no "latest", como no GitHub, com os arquivos da pasta
+  echo "$2" > "$1/BUILD_ID"
+  cat > "$1/latest" <<J
+{ "tag_name": "v99.0.0-beta", "assets": [
+ { "name": "BUILD_ID", "size": 13, "browser_download_url": "http://10.0.2.2:18099/BUILD_ID" },
+ { "name": "tos.squashfs", "size": $(stat -c %s "$1/tos.squashfs"), "browser_download_url": "http://10.0.2.2:18099/tos.squashfs" },
+ { "name": "bzImage", "size": 1, "browser_download_url": "http://10.0.2.2:18099/bzImage" },
+ { "name": "initrd.gz", "size": 1, "browser_download_url": "http://10.0.2.2:18099/initrd.gz" },
+ { "name": "SHA256SUMS", "size": 1, "browser_download_url": "http://10.0.2.2:18099/SHA256SUMS" } ] }
+J
+}
+servidor_teste() {   # servidor_teste <disco>: o sistema do disco pergunta pela versao nova ao servidor falso
+  echo "http://10.0.2.2:18099/latest" > /tmp/srvt; mcopy -o -i $1@@1048576 /tmp/srvt ::boot/tos-servidor-teste; }
+marcas() {   # marcas <disco>: as marcas da atualizacao que estao na particao do sistema
+  mdir -b -i $1@@1048576 ::boot 2>/dev/null | grep -o -E 'tos-(testando|nova-versao|trocar-pelos-dados|anterior-nos-dados)' |
+    sort | tr '\n' ' ' | sed 's/ $//'; }
+soma() {   # soma <disco> <arquivo da pasta boot>: o sha256 dele
+  rm -f /tmp/x-soma; mcopy -o -i $1@@1048576 ::boot/$2 /tmp/x-soma 2>/dev/null && sha256sum /tmp/x-soma | cut -c1-64; }
+e_lista() { case $# in 0) echo nenhum ;; 1) echo "$1" ;; 2) echo "$1 e $2" ;; *) echo "$1, $2 e $3" ;; esac; }
+
+# ---------------------------------------------------------------- rede: cada modelo de placa da QEMU, uma por vez
+# Disco novo para cada placa. Passa quando a pagina responde (o redirecionamento so chega ao sistema pelo 10.0.2.15,
+# que ele pegou) e o Atualizar pede a versao ao servidor falso (o sistema saiu para a rede). Para ver falhar:
+# PLACAS_ORIGEM=teste/anterior.img (a versao publicada) nos blocos da rede e dos discos.
+F=/tmp/scrapcade-rede; rm -rf $F; mkdir -p $F; echo '{ "tag_name": "v0.0.1-beta", "assets": [] }' > $F/latest
+servidor $F
+ok=0; n=0
+for m in e1000 e1000e igb rtl8139 pcnet vmxnet3 tulip virtio-net-pci; do
+  n=$((n + 1))
+  for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentativa
+    D=teste/x-rede.img; cp --sparse=always ${PLACAS_ORIGEM:-$I/disk.img} $D; truncate -s 3G $D; servidor_teste $D
+    antes=$(grep -c 'GET /latest' /tmp/scrapcade-ota.log); rm -f teste/x-rede-pagina
+    ( sleep 30; senha; sleep 60
+      k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+      espera_pagina 120 && touch teste/x-rede-pagina
+      opt 44; k ret; sleep 20; foto rede-$m
+      echo quit ) | timeout 500 $Q $EFI -drive file=$D,format=raw,if=virtio \
+        -nic user,model=$m,hostfwd=tcp:127.0.0.1:18082-:8080 > teste/q-rede-$m.log 2>&1
+    [ ${PIPESTATUS[1]} = 0 ] && break
+    log "rede $m: QEMU saiu com erro (tentativa $tentativa)"
+  done
+  pediu=$(( $(grep -c 'GET /latest' /tmp/scrapcade-ota.log) - antes ))
+  pg=nao; [ -f teste/x-rede-pagina ] && pg=sim
+  log "rede $m: pagina $pg, pediu a versao $pediu vez(es)"
+  [ $pg = sim ] && [ $pediu -gt 0 ] && ok=$((ok + 1))
+done
+kill $SRV 2>/dev/null
+log "rede: $ok de $n placas com endereco e internet"
+
+# ---------------------------------------------------------------- discos: NVMe, SATA e cartao de memoria
+# NVMe e SATA: o sistema liga por eles e a pagina responde. Cartao: liga pelo virtio com um cartao SD de 64 MB no
+# leitor da QEMU (sdhci-pci), e o diagnostico lista o mmcblk0.
+C=teste/x-cartao.img; rm -f $C; truncate -s 64M $C; mkfs.vfat -n CARTAO $C > /dev/null
+achou=""
+for disco in nvme sata cartao; do
+  D=teste/x-disco.img
+  case $disco in
+    nvme) DEV="-drive file=$D,if=none,id=d0,format=raw -device nvme,drive=d0,serial=scrapcade" ;;
+    sata) DEV="-drive file=$D,if=none,id=d0,format=raw -device ahci,id=a0 -device ide-hd,drive=d0,bus=a0.0" ;;
+    *) DEV="-drive file=$D,format=raw,if=virtio -device sdhci-pci -device sd-card,drive=c0 -drive file=$C,if=none,id=c0,format=raw" ;;
+  esac
+  for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentativa
+    cp --sparse=always ${PLACAS_ORIGEM:-$I/disk.img} $D; truncate -s 3G $D
+    rm -f teste/x-disco-pagina teste/x-disco-diagnostico.txt
+    ( sleep 30; senha; sleep 60
+      k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+      espera_pagina 120 && touch teste/x-disco-pagina
+      curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/diagnostico.txt)" > teste/x-disco-diagnostico.txt
+      foto disco-$disco; echo quit ) | timeout 400 $Q $EFI $DEV \
+        -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18082-:8080 > teste/q-disco-$disco.log 2>&1
+    [ ${PIPESTATUS[1]} = 0 ] && break
+    log "disco $disco: QEMU saiu com erro (tentativa $tentativa)"
+  done
+  case $disco in
+    cartao) grep -q '^mmcblk0 ' teste/x-disco-diagnostico.txt && achou="$achou cartao" ;;
+    *) [ -f teste/x-disco-pagina ] && achou="$achou $disco" ;;
+  esac
+  log "disco $disco: pagina $([ -f teste/x-disco-pagina ] && echo sim || echo nao), discos no diagnostico:" \
+      "$(sed -n '/^== discos/,/^== /p' teste/x-disco-diagnostico.txt | sed '1d;$d' | tr '\n' ';')"
+done
+log "discos: $(e_lista $achou)"
+
+# ---------------------------------------------------------------- atualizacao com o nucleo errado (SCRAPCADE de 1 GB)
+# O servidor falso entrega o sistema e o initrd desta compilacao com o nucleo da versao publicada (6.12), sem modulos
+# no sistema novo. Depois de baixar e reiniciar, o initrd faz a troca pela SCRAP-DADOS, ve que o par nao combina,
+# volta sozinho para a versao de antes (esta compilacao) e reinicia. Sem essa conferencia, a maquina ficaria parada
+# sem modulos e a pagina nunca responderia.
+if [ -f teste/anterior.img ]; then
+  F=/tmp/scrapcade-ota; rm -rf $F; mkdir -p $F; cp $I/atualizacao/{tos.squashfs,initrd.gz} $F/
+  mcopy -i teste/anterior.img@@1048576 ::boot/bzImage $F/bzImage
+  ( cd $F && sha256sum tos.squashfs bzImage initrd.gz > SHA256SUMS ); anuncia $F 299912312359
+  servidor $F
+  D=teste/x-nucleo.img; cp --sparse=always $I/disk.img $D; truncate -s 3G $D; servidor_teste $D
+  rm -f teste/x-nucleo-pagina
+  ( sleep 30; senha; sleep 60
+    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+    sleep 150
+    opt 44; k ret; sleep 20; foto nucleo-versao-nova  # Atualizar: mostra a versao nova
+    k ret; sleep 180; foto nucleo-baixou               # A: baixa, confere e troca
+    rm -f $F/latest                                    # o servidor falso para de anunciar
+    k ret                                              # A: reinicia na versao nova
+    espera_pagina_cair 120 && espera_pagina 600 && touch teste/x-nucleo-pagina   # caiu e voltou
+    foto nucleo-fim; echo quit ) | timeout 1400 $Q $EFI -drive file=$D,format=raw,if=virtio \
+      -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18082-:8080 > teste/q-nucleo.log 2>&1
+  kill $SRV 2>/dev/null
+  pg=nao; [ -f teste/x-nucleo-pagina ] && pg=sim
+  nz=igual; [ "$(soma $D bzImage)" = "$(sha256sum $I/atualizacao/bzImage | cut -c1-64)" ] || nz=diferente
+  mc=$(marcas $D)
+  log "ota nucleo quebrado: pagina $pg, nucleo $nz ao desta compilacao, marcas [$mc]"
+  [ $pg = sim ] && [ $nz = igual ] && ! echo "$mc" | grep -q -E 'tos-testando|tos-anterior-nos-dados' &&
+    log "ota nucleo quebrado: voltou sozinha"
+fi
+
+# ---------------------------------------------------------------- atualizacao sem achar a SCRAP-DADOS (SCRAPCADE de 1 GB)
+# Da versao publicada para esta, ate baixar; no lugar do reinicio, desliga. A SCRAP-DADOS some (a assinatura do exFAT
+# zerada): o initrd novo nao faz a troca, ve que o sistema de antes nao tem os modulos do nucleo novo e devolve o
+# nucleo e o initrd de antes (-no-reboot: a QEMU sai quando ele reinicia). Depois a SCRAP-DADOS volta e a versao
+# publicada liga de novo.
+if [ -f teste/anterior.img ]; then
+  F=/tmp/scrapcade-ota; rm -rf $F; mkdir -p $F; cp $I/atualizacao/{tos.squashfs,bzImage,initrd.gz,SHA256SUMS} $F/
+  anuncia $F 999999999999; servidor $F
+  D=teste/x-semdados.img; cp --sparse=always teste/anterior.img $D; truncate -s 3G $D; servidor_teste $D
+  ( sleep 30; senha; sleep 60
+    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+    sleep 150
+    opt 44; k ret; sleep 20; foto semdados-versao-nova  # Atualizar: mostra a versao nova
+    k ret; sleep 180; foto semdados-baixou               # A: baixa, confere e troca
+    echo quit ) | timeout 900 $Q $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000 > teste/q-semdados.log 2>&1
+  kill $SRV 2>/dev/null
+  log "ota sem scrap-dados: depois de baixar, marcas [$(marcas $D)]"
+  P=$(( $(sfdisk -d $D | sed -n "s|^$D""2 : start= *\([0-9]*\).*|\1|p") * 512 ))   # a SCRAP-DADOS: a segunda particao
+  dd if=$D of=/tmp/x-assinatura bs=1 skip=$((P + 3)) count=8 status=none
+  if [ $P -gt 0 ] && [ "$(cat /tmp/x-assinatura)" = "EXFAT   " ]; then
+    dd if=/dev/zero of=$D bs=1 seek=$((P + 3)) count=8 conv=notrunc status=none
+    ( sleep 300; echo quit ) | timeout 320 $Q $EFI -no-reboot -drive file=$D,format=raw,if=virtio > teste/q-semdados2.log 2>&1
+    nz=igual; [ "$(soma $D bzImage)" = "$(soma teste/anterior.img bzImage)" ] || nz=diferente
+    ni=igual; [ "$(soma $D initrd.gz)" = "$(soma teste/anterior.img initrd.gz)" ] || ni=diferente
+    mc=$(marcas $D)
+    dd if=/tmp/x-assinatura of=$D bs=1 seek=$((P + 3)) count=8 conv=notrunc status=none
+    rm -f teste/x-semdados-pagina
+    ( sleep 30; espera_pagina 240 && touch teste/x-semdados-pagina; foto semdados-fim; echo quit ) |
+      timeout 330 $Q $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18082-:8080 \
+      > teste/q-semdados3.log 2>&1
+    pg=nao; [ -f teste/x-semdados-pagina ] && pg=sim
+    log "ota sem scrap-dados: nucleo $nz e initrd $ni aos da versao publicada, marcas [$mc], pagina $pg"
+    [ $nz = igual ] && [ $ni = igual ] && [ $pg = sim ] &&
+      ! echo "$mc" | grep -q -E 'tos-trocar-pelos-dados|tos-testando|tos-nova-versao' && log "ota sem scrap-dados: voltou sozinha"
+  else
+    log "ota sem scrap-dados: SCRAP-DADOS nao achada (comeco $P, assinatura '$(cat /tmp/x-assinatura)')"
+  fi
+fi
+
+# ---------------------------------------------------------------- "Sistema anterior" com a SCRAPCADE de 1 GB
+# O disco que a atualizacao deixou: a versao nova, com a anterior na SCRAP-DADOS. Pela BIOS antiga, a entrada "Sistema
+# anterior" do menu: o initrd antigo nao acha o sistema anterior na particao e cai no novo, sem os modulos do nucleo
+# antigo; o S02nucleo anota em Registros/nucleo.log e reinicia na entrada normal, e a pagina responde.
+# O sync antes de ligar: com a copia ainda indo para o disco, a primeira conferencia do espera_menu levou 9 s, e o
+# menu so fica 5 s na tela (23/12/2026).
+if [ -f teste/x-ota.img ]; then
+  D=teste/x-anterior.img; cp --sparse=always teste/x-ota.img $D; sync
+  rm -f teste/x-anterior-pagina teste/x-anterior-nucleo.log
+  ( espera_menu; k down down down; sleep 1; foto anterior-menu; k ret   # tos, compat, texto, anterior
+    sleep 30; espera_pagina 400 && touch teste/x-anterior-pagina
+    curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/nucleo.log)" > teste/x-anterior-nucleo.log
+    foto anterior-fim; echo quit ) | timeout 600 $Q -drive file=$D,format=raw,if=virtio \
+      -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18082-:8080 > teste/q-anterior.log 2>&1
+  pg=nao; [ -f teste/x-anterior-pagina ] && pg=sim
+  log "sistema anterior em 1 GB: pagina $pg, nucleo.log: $(tail -1 teste/x-anterior-nucleo.log | cut -c1-120)"
+  [ $pg = sim ] && grep -q 'voltando para a entrada normal' teste/x-anterior-nucleo.log &&
+    log "sistema anterior em 1 GB: voltou para a normal"
+fi
 
 # ---------------------------------------------------------------- pen drive + HD com o ScrapCade instalado: tem que ligar o do PEN
 # (o sistema do "HD" e estragado de proposito: se ligar por ele, a tela nao chega ao ScrapCade)
