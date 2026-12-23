@@ -27,6 +27,15 @@ trap '' HUP
     for d in /sys/bus/usb/devices/*; do
       [ -f $d/idVendor ] && echo "  $(cat $d/idVendor):$(cat $d/idProduct) $(cat $d/product 2>/dev/null)"
     done
+    echo "== discos"
+    for b in /sys/block/*; do   # um por linha: nome, tamanho em GB, se e removivel e o modelo (pen drive, SSD, cartao)
+      [ -f "$b/size" ] || continue
+      n=${b##*/}
+      case $n in loop*|ram*|zram*) continue ;; esac
+      m=$(cat "$b/device/model" 2>/dev/null || cat "$b/device/name" 2>/dev/null)
+      m=$(echo "$m" | sed 's/[[:space:]]*$//')
+      echo "$n $(awk -v s="$(cat "$b/size")" 'BEGIN { printf "%.1f", s * 512 / 1e9 }') removivel=$(cat "$b/removable")${m:+ $m}"
+    done
     echo "== som"
     cat /proc/asound/cards 2>&1
     for f in /proc/asound/card*/codec#*; do   # cada codec do HDA: o fabricante decide o som de reserva (S12som)

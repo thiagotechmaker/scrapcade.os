@@ -1359,7 +1359,7 @@ CONFIG_TINYDRM_MI0283QT=m
 CONFIG_TINYDRM_REPAPER=m
 CONFIG_TINYDRM_SHARP_MEMORY=m
 
-# --- teclas, bateria e energia de notebook (392 opcoes)
+# --- teclas, bateria e energia de notebook (390 opcoes)
 CONFIG_ACERHDF=m
 CONFIG_ACER_WIRELESS=m
 CONFIG_ACER_WMI=m
@@ -1384,7 +1384,6 @@ CONFIG_AMD_HSMP_ACPI=m
 CONFIG_AMD_HSMP_PLAT=m
 CONFIG_AMD_ISP_PLATFORM=m
 CONFIG_AMD_MP2_STB=y
-CONFIG_AMD_PMC=m
 CONFIG_AMD_PMF=m
 CONFIG_AMD_WBRF=y
 CONFIG_AMILO_RFKILL=m
@@ -1581,7 +1580,6 @@ CONFIG_INTEL_ISHTP_ECLITE=m
 CONFIG_INTEL_MRFLD_PWRBTN=m
 CONFIG_INTEL_OAKTRAIL=m
 CONFIG_INTEL_PLR_TPMI=m
-CONFIG_INTEL_PMC_CORE=m
 CONFIG_INTEL_PMT_CRASHLOG=m
 CONFIG_INTEL_PMT_DISCOVERY=m
 CONFIG_INTEL_PMT_TELEMETRY=m
@@ -2054,7 +2052,7 @@ CONFIG_TPS6507X=m
 CONFIG_TWL4030_CORE=y
 CONFIG_TWL6040_CORE=y
 
-# --- frequencia do processador (21 opcoes)
+# --- frequencia do processador (20 opcoes)
 CONFIG_CPUFREQ_ARCH_CUR_FREQ=y
 CONFIG_CPU_FREQ=y
 CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y
@@ -2067,7 +2065,6 @@ CONFIG_IDLE_INJECT=y
 CONFIG_INTEL_RAPL=m
 CONFIG_INTEL_RAPL_TPMI=m
 CONFIG_POWERCAP=y
-CONFIG_X86_ACPI_CPUFREQ=m
 CONFIG_X86_ACPI_CPUFREQ_CPB=y
 CONFIG_X86_AMD_FREQ_SENSITIVITY=m
 CONFIG_X86_AMD_PSTATE=y
@@ -2077,7 +2074,7 @@ CONFIG_X86_P4_CLOCKMOD=m
 CONFIG_X86_PCC_CPUFREQ=m
 CONFIG_X86_POWERNOW_K8=m
 
-# --- maquinas virtuais (18 opcoes)
+# --- maquinas virtuais (19 opcoes)
 CONFIG_HYPERV=y
 CONFIG_HYPERV_BALLOON=m
 CONFIG_HYPERV_KEYBOARD=m
@@ -2096,6 +2093,7 @@ CONFIG_VIRTIO_PMEM=m
 CONFIG_VIRTIO_RTC=m
 CONFIG_VIRTIO_RTC_CLASS=y
 CONFIG_VIRTIO_RTC_PTP=y
+CONFIG_VMXNET3=m
 
 # --- dependencias do que o Arch liga (69 opcoes)
 CONFIG_6LOWPAN=m
@@ -2222,5 +2220,5 @@ CONFIG_XILINX_DMA=m
 # fica de fora: CONFIG_WIL6210_DEBUGFS (depende de: NETDEVICES && WLAN && WLAN_VENDOR_ATH && WIL6210 && DEBUG_FS)
 # fica de fora: CONFIG_WIL6210_TRACING (depende de: NETDEVICES && WLAN && WLAN_VENDOR_ATH && WIL6210 && EVENT_TRACING)
 
-# resumo: rede por cabo, por USB e Wi-Fi 454; Bluetooth 41; som PCI, HDA, USB, Intel e AMD 478; discos, cartoes e leitores 133; controles 175; video 63; teclas, bateria e energia de notebook 392; chips dos tablets e mini-PCs Atom 299; frequencia do processador 21; maquinas virtuais 18; dependencias do que o Arch liga 69; total 2143
-# resumo: de fora: DRM_AMDGPU_CIK (decisao 6) 1; DRM_AMDGPU_SI (decisao 6) 1; HIDRAW (decisao 8) 1; HID_MULTITOUCH (so serve para apontar) 1; ja na nossa configuracao 33; o linux-tos.fragment manda 138; rede de servidor 118; sem pergunta (so liga quando outra opcao escolhe) 408; o nosso nucleo nao deixa 52
+# resumo: rede por cabo, por USB e Wi-Fi 454; Bluetooth 41; som PCI, HDA, USB, Intel e AMD 478; discos, cartoes e leitores 133; controles 175; video 63; teclas, bateria e energia de notebook 390; chips dos tablets e mini-PCs Atom 299; frequencia do processador 20; maquinas virtuais 19; dependencias do que o Arch liga 69; total 2141
+# resumo: de fora: DRM_AMDGPU_CIK (decisao 6) 1; DRM_AMDGPU_SI (decisao 6) 1; HIDRAW (decisao 8) 1; HID_MULTITOUCH (so serve para apontar) 1; ja na nossa configuracao 32; o linux-tos.fragment manda 142; rede de servidor 118; sem pergunta (so liga quando outra opcao escolhe) 408; o nosso nucleo nao deixa 52
