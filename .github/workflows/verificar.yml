@@ -39,6 +39,7 @@ jobs:
           python3 tests/teste-initrd.py
           sh tests/teste-tos-video.sh
           sh tests/teste-rpcs3.sh
+          sh tests/teste-som.sh
 
       - name: Versao (SemVer) e CHANGELOG
         run: |

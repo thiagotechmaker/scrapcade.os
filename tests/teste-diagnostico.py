@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # Confere que o S98diagnostico escreve o diagnostico inteiro mesmo quando quem o chamou termina antes do fim da espera,
 # a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir), a do
-# microcodigo (as linhas "microcode:" do comeco do boot, que o tail dos avisos do kernel cortaria) e a do video 3D (a
-# saida do tos-video e se o X tem o modulo glamor).
+# microcodigo (as linhas "microcode:" do comeco do boot, que o tail dos avisos do kernel cortaria), a do video 3D (a
+# saida do tos-video e se o X tem o modulo glamor) e a do som (os cartoes e os codecs do ALSA, a decisao do S12som e as
+# saidas do PipeWire).
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
 # do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal. Aqui um terminal falso faz o papel do tty1,
-# um dmesg falso, o do nucleo, e um tos-video falso, o da imagem.
+# um dmesg falso, o do nucleo, um tos-video falso, o da imagem, e um wpctl falso, o do PipeWire.
 #   python3 tests/teste-diagnostico.py        (TOS_SH=<sh> escolhe o shell, por exemplo o busybox da imagem)
 import os, pty, sys, tempfile, time
 
@@ -26,19 +27,39 @@ def caso(nome, ok, detalhe=""):
 
 VIDEO = ("vulkan=placa\nvulkan_nome=AMD Radeon Graphics (RADV RENOIR)\n"
          "opengl=placa\nopengl_nome=AMD Radeon Graphics (radeonsi, renoir, ACO, DRM 3.61)\n")
+CARTOES = (" 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n"
+           "                      HDA Intel PCH at 0x6001120000 irq 151\n")
+CODECS = {"codec#0": "Codec: Realtek ALC257\nAddress: 0\nVendor Id: 0x10ec0257\n",
+          "codec#2": "Codec: Intel Tiger Lake HDMI\nAddress: 2\nVendor Id: 0x8086280b\n"}
+WPCTL = ("PipeWire 'pipewire-0' [1.2.8, root@scrapcade, cookie:1234]\n"
+         " \u2514\u2500 Clients:\n        33. WirePlumber                         [1.2.8, root@scrapcade, pid:180]\n\n"
+         "Audio\n \u251c\u2500 Devices:\n \u2502      45. alsa_card.pci-0000_00_1f.3          [alsa]\n \u2502  \n"
+         " \u251c\u2500 Sinks:\n"
+         " \u2502  *   47. alsa_output.pci-0000_00_1f.3.analog-stereo [vol: 0.40]\n"
+         " \u2502      48. alsa_output.pci-0000_00_1f.3.hdmi-stereo [vol: 0.40]\n \u2502  \n"
+         " \u251c\u2500 Sources:\n \u2502  \n \u2514\u2500 Streams:\n\n"
+         "Video\n \u251c\u2500 Devices:\n \u2502  \n \u251c\u2500 Sinks:\n \u2502  \n \u251c\u2500 Sources:\n \u2502  \n\n"
+         "Settings\n \u2514\u2500 Default Configured Devices:\n")
+INSPECT = ('id 45, type PipeWire:Interface:Device\n    api.acp.auto-port = "false"\n'
+           '    api.alsa.card.name = "HDA Intel PCH"\n    api.alsa.path = "hw:0"\n    api.alsa.use-ucm = "false"\n'
+           '  * device.name = "alsa_card.pci-0000_00_1f.3"\n')
 
 
-def roda(d, dmesg, glamor=False):
-    """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado e um tos-video
-    falso que imprime VIDEO; com glamor=True, o modulo glamor do X existe. Devolve o diagnostico escrito."""
+def roda(d, dmesg, glamor=False, som=False):
+    """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado, um tos-video
+    falso que imprime VIDEO e um wpctl falso; com glamor=True, o modulo glamor do X existe; com som=True, o ALSA tem
+    CARTOES e CODECS, o S12som decidiu e o wpctl mostra WPCTL (so com o PipeWire do sistema, em /run/pipewire).
+    Devolve o diagnostico escrito."""
     diag = os.path.join(d, "diagnostico.txt")
     falso = os.path.join(d, "bin")
     modulo = os.path.join(d, "libglamoregl.so")
+    asound = os.path.join(d, "asound")
     with open(S98) as f:
         script = f.read()
     for velho, novo in (("sleep 15", "sleep 1"), ("/userdata/system/logs/diagnostico.txt", diag),
                         ("/usr/bin/tos-video", os.path.join(falso, "tos-video")),
-                        ("/usr/lib/xorg/modules/libglamoregl.so", modulo)):
+                        ("/usr/lib/xorg/modules/libglamoregl.so", modulo), ("/proc/asound", asound),
+                        ("/run/tos-som.txt", os.path.join(d, "tos-som.txt"))):
         if velho not in script:
             print(f"FALHA: o S98diagnostico nao tem mais {velho!r}: ajuste o teste")
             sys.exit(1)
@@ -55,6 +76,25 @@ def roda(d, dmesg, glamor=False):
         with open(os.path.join(falso, nome), "w") as f:
             f.write(f'#!/bin/sh\ncat "{d}/{texto}"\n')
         os.chmod(os.path.join(falso, nome), 0o755)
+    with open(os.path.join(falso, "wpctl"), "w") as f:
+        f.write(f'#!/bin/sh\n[ -f "{d}/wpctl.txt" ] && [ "$PIPEWIRE_RUNTIME_DIR" = /run/pipewire ] || '
+                '{ echo "Could not connect to PipeWire"; exit 1; }\n'
+                f'case "$*" in "status -n") exec cat "{d}/wpctl.txt" ;; "inspect 45") exec cat "{d}/inspect.txt" ;; esac\n'
+                'echo "Object not found"\nexit 1\n')
+    os.chmod(os.path.join(falso, "wpctl"), 0o755)
+    if som:
+        os.makedirs(os.path.join(asound, "card0"))
+        with open(os.path.join(asound, "cards"), "w") as f:
+            f.write(CARTOES)
+        for nome, texto in CODECS.items():
+            with open(os.path.join(asound, "card0", nome), "w") as f:
+                f.write(texto)
+        with open(os.path.join(d, "tos-som.txt"), "w") as f:
+            f.write("nada: tem codec analogico\n")
+        with open(os.path.join(d, "wpctl.txt"), "w", encoding="utf-8") as f:
+            f.write(WPCTL)
+        with open(os.path.join(d, "inspect.txt"), "w") as f:
+            f.write(INSPECT)
     if glamor:
         open(modulo, "w").close()
     ambiente = dict(os.environ, PATH=falso + os.pathsep + os.environ.get("PATH", ""))
@@ -65,7 +105,7 @@ def roda(d, dmesg, glamor=False):
     texto = ""
     for _ in range(80):   # ate 8 s; a espera aqui e de 1 s
         if os.path.exists(diag):
-            with open(diag, errors="replace") as f:
+            with open(diag, encoding="utf-8", errors="replace") as f:
                 texto = f.read()
             if "== avisos do kernel" in texto:   # o ultimo bloco: o diagnostico saiu inteiro
                 break
@@ -103,6 +143,19 @@ with tempfile.TemporaryDirectory() as d:
     texto = roda(d, MICRO + DRM + REDE)
 caso("as linhas do microcodigo na secao delas, mesmo com muitos avisos do kernel depois",
      "== microcodigo\n" + MICRO + "== firmwares que faltaram" in texto, f"(arquivo: ...{texto[-300:]!r})")
+caso("sem PipeWire e sem a decisao do S12som: o erro do wpctl e a falta da decisao",
+     "reserva: sem decisao (o S12som nao rodou)\nsaidas do PipeWire:\nCould not connect to PipeWire\n== rede" in texto,
+     f"(arquivo: {texto[:1200]!r})")
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, som=True)
+caso("a secao do som: os cartoes, cada codec, a decisao do S12som, as saidas do PipeWire e as receitas de cada aparelho",
+     "== som\n" + CARTOES + "  card0: Realtek ALC257, 0x10ec0257\n  card0: Intel Tiger Lake HDMI, 0x8086280b\n"
+     "reserva: nada: tem codec analogico\nsaidas do PipeWire:\n"
+     " \u2502  *   47. alsa_output.pci-0000_00_1f.3.analog-stereo [vol: 0.40]\n"
+     " \u2502      48. alsa_output.pci-0000_00_1f.3.hdmi-stereo [vol: 0.40]\n"
+     "aparelhos do PipeWire (receitas do ALSA: api.alsa.use-ucm):\n"
+     '  alsa_card.pci-0000_00_1f.3: api.alsa.card.name="HDA Intel PCH" api.alsa.use-ucm="false"\n== rede' in texto,
+     f"(arquivo: {texto[:1400]!r})")
 
 print("diagnostico: conferido" if falhas == 0 else f"diagnostico: {falhas} falha(s)")
 sys.exit(1 if falhas else 0)
