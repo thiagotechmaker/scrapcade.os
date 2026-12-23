@@ -9,7 +9,17 @@ import argparse, os, re, sys
 
 # Na de 32 bits, opcao pedida que nao liga ali por outro motivo que nao um "depends on" de 64 bits:
 # "CONFIG_X": "motivo". Exceção nova so com o motivo escrito.
-SEM_32 = {}
+SEM_32 = {
+    # a ligacao com o 64 bits passa por outra opcao (desenho da v0.25, decisao 3; lista do scripts/gerar-drivers.py)
+    "CONFIG_AMDTEE": "depende de CRYPTO_DEV_SP_PSP, que so existe em 64 bits",
+    "CONFIG_AMD_PMF": "depende de AMDTEE e AMD_SFH_HID, que so existem em 64 bits",
+    "CONFIG_I2C_KEBA": "depende de KEBA_CP500, que so existe em 64 bits",
+    "CONFIG_INTEL_ISHTP_ECLITE": "depende de INTEL_ISH_HID, que so existe em 64 bits",
+    "CONFIG_INTEL_PLR_TPMI": "depende de INTEL_TPMI, que so existe em 64 bits",
+    "CONFIG_INTEL_RAPL_TPMI": "depende de INTEL_TPMI, que so existe em 64 bits",
+    "CONFIG_LIBNVDIMM": "depende de PHYS_ADDR_T_64BIT, que sem PAE a de 32 bits nao tem",
+    "CONFIG_VIRTIO_PMEM": "depende de LIBNVDIMM, que fica de fora na de 32 bits",
+}
 
 PEDIDO = re.compile(r"(CONFIG_\w+)=([ymn])\s*$|# (CONFIG_\w+) is not set\s*$")
 SO_64 = re.compile(r"(?<![!\w])(X86_64|64BIT)\b")

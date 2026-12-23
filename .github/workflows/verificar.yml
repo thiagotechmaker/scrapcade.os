@@ -33,6 +33,7 @@ jobs:
           python3 tests/teste-cobertura.py
           python3 tests/teste-nucleo.py
           sh tests/teste-par.sh
+          python3 tests/teste-gerar-drivers.py
 
       - name: Versao (SemVer) e CHANGELOG
         run: |
