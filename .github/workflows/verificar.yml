@@ -16,6 +16,7 @@ jobs:
         run: |
           falhou=0
           for f in build-*.sh tests/*.sh external/board/x86_64/*.sh external/board/x86_64/initramfs/init \
+                   external/board/x86_64/initramfs/atualizacao.sh \
                    external/package/scrapcade/S99scrapcade $(grep -rlE '^#!/bin/(ba)?sh' external/board/common/rootfs-overlay); do
             if head -1 "$f" | grep -q bash; then bash -n "$f"; else sh -n "$f"; fi || { echo "::error file=$f::erro de sintaxe"; falhou=1; }
           done
@@ -31,6 +32,7 @@ jobs:
           sh tests/teste-tela.sh
           python3 tests/teste-cobertura.py
           python3 tests/teste-nucleo.py
+          sh tests/teste-par.sh
 
       - name: Versao (SemVer) e CHANGELOG
         run: |

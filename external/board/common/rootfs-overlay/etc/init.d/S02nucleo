@@ -1,0 +1,20 @@
+#!/bin/sh
+# ScrapCade: o sistema precisa dos modulos do nucleo que ligou. Quem entra pelo initrd antigo (sem a conferencia do
+# par) com um nucleo de outra versao chega aqui sem eles: anota em SCRAP-DADOS/system/logs/nucleo.log e, se veio
+# pela entrada "Sistema anterior" do menu de boot (tos.sistema=), reinicia para a entrada normal.
+[ "$1" = start ] || exit 0
+R=${TOS_RAIZ:-}
+v=$(uname -r)
+[ -d "$R/lib/modules/$v" ] && exit 0
+L="$R/userdata/system/logs/nucleo.log"
+mkdir -p "${L%/*}"
+linha="$(date '+%d/%m/%Y %H:%M') nucleo $v: o sistema nao tem os modulos dele"
+grep -q "tos.sistema=" "$R/proc/cmdline" || { echo "$linha" >> "$L"; exit 0; }
+echo "$linha; voltando para a entrada normal" >> "$L"
+sync
+umount "$R/var/lib/connman" 2>/dev/null
+umount "$R/var/lib/bluetooth" 2>/dev/null
+# presa: pelo menos somente leitura, para a SCRAP-DADOS nao ficar marcada como mal desligada
+umount "$R/userdata" 2>/dev/null || mount -o remount,ro "$R/userdata" 2>/dev/null
+reboot -f
+exit 0
