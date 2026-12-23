@@ -40,6 +40,8 @@ jobs:
           sh tests/teste-tos-video.sh
           sh tests/teste-rpcs3.sh
           sh tests/teste-som.sh
+          sh tests/teste-tamanho.sh
+          python3 tests/teste-ferramentas.py
 
       - name: Versao (SemVer) e CHANGELOG
         run: |

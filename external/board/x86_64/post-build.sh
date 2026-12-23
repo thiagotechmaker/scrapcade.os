@@ -83,3 +83,7 @@ python3 "$BOARD_DIR/escolher-firmware.py" --alvo "$TARGET_DIR" --pacote "$(ls -d
 # do linux-firmware (depois do escolher-firmware.py, que refaz aquela pasta)
 install -D -m 0644 "$(ls -d "$BUILD_DIR"/intel-microcode-* | tail -1)/license" "$TARGET_DIR/usr/share/licenses/intel-microcode/license"
 install -m 0644 "$(ls -d "$BUILD_DIR"/linux-firmware-* | tail -1)/LICENSE.amd-ucode" "$TARGET_DIR/usr/share/licenses/linux-firmware/LICENSE.amd-ucode"
+
+# ScrapCade: sem as ferramentas que so servem para compilar (o Clang e parentes, que vem com o Mesa); cada biblioteca
+# so sai se nada que fica a pede
+python3 "$BOARD_DIR/tirar-ferramentas.py" "$TARGET_DIR"
