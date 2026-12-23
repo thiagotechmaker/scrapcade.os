@@ -25,6 +25,10 @@ if E
 config F
 	bool "f"
 endif
+
+config AMDTEE
+	tristate "amdtee"
+	depends on CRYPTO_DEV_SP_PSP
 """
 falhas = 0
 
@@ -73,6 +77,11 @@ caso("so 64 bits, na de 32", pedido="CONFIG_D=y", final="", arch="i686", saida=0
 caso("so 64 bits, na de 64", pedido="CONFIG_D=y", final="", saida=1,
      texto="falta: CONFIG_D=y (pedido0.fragment:1): ficou de fora (depende de: X86_64)")
 caso("arquivo de depois manda", pedidos=["CONFIG_A=y", "CONFIG_A=m"], final="CONFIG_A=m", saida=0, texto=TODAS)
+# AMDTEE so nao liga na de 32 porque a dependencia dela (CRYPTO_DEV_SP_PSP) e de 64 bits: excecao em SEM_32, com motivo
+caso("excecao de 32 bits com motivo (SEM_32)", pedido="CONFIG_AMDTEE=m", final="", arch="i686", saida=0,
+     texto="fora em 32 bits: CONFIG_AMDTEE (depende de CRYPTO_DEV_SP_PSP, que so existe em 64 bits)")
+caso("excecao de 32 bits nao vale na de 64", pedido="CONFIG_AMDTEE=m", final="", saida=1,
+     texto="falta: CONFIG_AMDTEE=m (pedido0.fragment:1): ficou de fora (depende de: CRYPTO_DEV_SP_PSP)")
 
 print("nucleo: conferencia testada" if falhas == 0 else f"nucleo: {falhas} falha(s)")
 sys.exit(1 if falhas else 0)
