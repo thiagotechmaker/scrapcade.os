@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 06:40:00 -0300
+Subject: [PATCH] modesetting: link against libgbm in the autotools build
+
+With glamor, modesetting_drv.so calls gbm_bo_create(),
+gbm_bo_get_offset() and other GBM functions directly, but the autotools
+build links it only with UDEV_LIBS and DRM_LIBS. Those symbols are found
+only after libglamoregl.so, which does link libgbm, has been loaded.
+With immediate binding (-z now, full RELRO) the driver fails to load:
+
+  Failed to load modesetting_drv.so: undefined symbol: gbm_bo_get_offset
+
+and, with no other video driver, the server ends with "no screens
+found". The meson build already links modesetting with gbm_dep; do the
+same here. GBM_LIBS is empty when glamor is disabled.
+
+Upstream: not sent, the autotools build is gone from xserver master,
+whose meson build already links modesetting with gbm.
+---
+ hw/xfree86/drivers/modesetting/Makefile.am | 2 +-
+ hw/xfree86/drivers/modesetting/Makefile.in | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+--- a/hw/xfree86/drivers/modesetting/Makefile.am
++++ b/hw/xfree86/drivers/modesetting/Makefile.am
+@@ -41,7 +41,7 @@
+ 
+ modesetting_drv_la_LTLIBRARIES = modesetting_drv.la
+ modesetting_drv_la_LDFLAGS = -module -avoid-version
+-modesetting_drv_la_LIBADD = $(UDEV_LIBS) $(DRM_LIBS)
++modesetting_drv_la_LIBADD = $(UDEV_LIBS) $(DRM_LIBS) $(GBM_LIBS)
+ modesetting_drv_ladir = @moduledir@/drivers
+ 
+ modesetting_drv_la_SOURCES = \
+--- a/hw/xfree86/drivers/modesetting/Makefile.in
++++ b/hw/xfree86/drivers/modesetting/Makefile.in
+@@ -636,7 +636,7 @@
+ 
+ modesetting_drv_la_LTLIBRARIES = modesetting_drv.la
+ modesetting_drv_la_LDFLAGS = -module -avoid-version
+-modesetting_drv_la_LIBADD = $(UDEV_LIBS) $(DRM_LIBS)
++modesetting_drv_la_LIBADD = $(UDEV_LIBS) $(DRM_LIBS) $(GBM_LIBS)
+ modesetting_drv_ladir = @moduledir@/drivers
+ modesetting_drv_la_SOURCES = \
+ 	 dri2.c \
+-- 
+2.43.0
+

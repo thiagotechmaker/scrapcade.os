@@ -12,6 +12,9 @@
     echo "== memoria: $(grep MemTotal /proc/meminfo)"
     echo "== nucleo: $(uname -r), modulos: $([ -d /lib/modules/$(uname -r) ] && echo sim || echo nao)"
     /usr/bin/tos-tela descrever
+    echo "== video 3D"
+    /usr/bin/tos-video
+    echo "== glamor no X: $([ -f /usr/lib/xorg/modules/libglamoregl.so ] && echo sim || echo nao)"
     echo "== placas (PCI: fabricante:modelo classe -> driver)"
     for d in /sys/bus/pci/devices/*; do
       v=$(cat $d/vendor); p=$(cat $d/device); c=$(cat $d/class)

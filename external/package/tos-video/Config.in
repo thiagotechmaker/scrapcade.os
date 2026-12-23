@@ -1,0 +1,9 @@
+config BR2_PACKAGE_TOS_VIDEO
+	bool "tos-video"
+	depends on BR2_PACKAGE_HAS_LIBEGL
+	depends on BR2_PACKAGE_HAS_LIBGLES
+	select BR2_PACKAGE_VULKAN_HEADERS
+	help
+	  Diz se o video 3D sai da placa ou do processador (Vulkan e
+	  OpenGL): o tos-jogar escolhe o desenho do PS3 por ele, e o
+	  diagnostico mostra o resultado.

@@ -192,9 +192,12 @@ w=wave.open(sys.argv[1]);d=w.readframes(w.getnframes());s=struct.unpack("<%dh"%(
 # emulador e o menu volta: o que o tos-jogar escreve demora a chegar ao disco, e com a QEMU desligada antes ele sumia.
 # Processador "max": o xemu usa instrucoes que o processador padrao da QEMU nao tem e fecharia na hora, sem dizer nada.
 # As fotos ficam fora do z_*: com BIOS falsa a tela do emulador muda de uma vez para outra (quem olha e uma pessoa).
-resumo_x() {   # $1 = sistema, $2 = o que o emulador escreve no registro quando liga
+registro() {   # logs/$1.log pela pagina, depois que o menu volta
   local t i
-  for i in $(seq 12); do t=$(curl -sf -m 10 "$W/fs/baixar?p=$(enc "Registros/$1.log")") && break; sleep 5; done   # menu de volta
+  for i in $(seq 12); do t=$(curl -sf -m 10 "$W/fs/baixar?p=$(enc "Registros/$1.log")") && break; sleep 5; done
+  echo "$t"; }
+resumo_x() {   # $1 = sistema, $2 = o que o emulador escreve no registro quando liga
+  local t; t=$(registro "$1")
   if echo "$t" | grep -qE "error while loading shared libraries|cannot open shared object"; then echo "biblioteca faltando: $(echo "$t" | grep -m1 -oE '[^ ]+\.so[^ :]*')"
   elif ! echo "$t" | grep -q "X.Org X Server"; then echo "X nao abriu: $(echo "$t" | tail -2 | tr '\n' ' ' | cut -c1-120)"
   elif ! echo "$t" | grep -q "$2"; then echo "X abriu, mas o emulador nao ligou: $(echo "$t" | tail -2 | tr '\n' ' ' | cut -c1-120)"
@@ -225,8 +228,37 @@ NX="-cpu max -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080"
   # o Esc segurado fecha a pergunta, e sem firmware ele recusa o EBOOT.BIN falso e volta para o menu
   k left; sleep 2; k ret; sleep 40; echo "screendump $TOS/teste/emu_ps3.ppm"; sleep 1
   echo "sendkey esc 3000"; sleep 15; log "ps3: $(resumo_x ps3 "RPCS3: SYS")"
+  # a placa padrao da QEMU nao tem Vulkan (so o lavapipe, no processador): o tos-jogar escolhe o OpenGL para o RPCS3
+  p=$(registro ps3 | grep -m1 '^ps3: desenho')
+  [ "$p" = "ps3: desenho OpenGL (vulkan: processador)" ] && log "ps3 sem vulkan de placa: OpenGL" || log "ps3 desenho: ${p:-sem a linha}"
   echo quit
 ) | timeout 600 $Q $EFI -drive file=$D,format=raw,if=virtio $NX > teste/q-x.log 2>&1
+# O Xbox de novo, na placa virtual com 3D (virtio-vga-gl, como o tests/telas.py faz para virtio3d; o QEMU desenha numa
+# janela que nao aparece): o X tem de ligar o glamor (desenhar pela placa), e nada pode cair no llvmpipe (o OpenGL no
+# processador). Mesmos arquivos e teclas, so com o Xbox: no carrossel ficam Teste Xbox e PortMaster, e ele continua
+# no PortMaster. O llvmpipe procurado e o da maquina virtual, em minusculas: a QEMU do WSL desenha a virgl no
+# llvmpipe dela, e a virgl escreve esse nome em maiusculas ("virgl (LLVMPIPE ...)"), sem que o X recuse o glamor.
+x3d() {   # o que o registro do Xbox mostra na placa com 3D
+  local t; t=$(registro xbox)
+  if ! echo "$t" | grep -q xemu_version; then echo "o xemu nao ligou: $(echo "$t" | tail -2 | tr '\n' ' ' | cut -c1-120)"
+  elif ! echo "$t" | grep -q "glamor initialized"; then echo "sem glamor: $(echo "$t" | grep -m1 -iE 'glamor|llvmpipe' | cut -c1-120)"
+  elif echo "$t" | grep -q llvmpipe; then echo "llvmpipe: $(echo "$t" | grep -m1 llvmpipe | cut -c1-120)"
+  else echo "glamor, sem llvmpipe"; fi; }
+Q3D=${Q/-vga std -display none/-vga none -device virtio-vga-gl -display sdl,gl=on}
+D=teste/t-x3d.img; cp $I/disk.img $D; truncate -s 3G $D
+(
+  sleep 30; senha; sleep 60
+  k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+  opt 22; k right; sleep 2; fecha
+  pasta roms xbox
+  for f in mcpx_1.0.bin Complex_4627.bin xbox_hdd.qcow2; do
+    log "envio 3d bios/$f: $(up "teste/x/$f" "fs/enviar?a=bios&n=$(enc "$f")")"; done
+  log "envio 3d xbox/Teste Xbox.iso: $(up "teste/x/Teste Xbox.iso" "fs/enviar?a=$(enc roms/xbox)&n=$(enc "Teste Xbox.iso")")"
+  sleep 15
+  k left; sleep 2; k ret; sleep 40
+  echo "sendkey esc 3000"; sleep 15; log "xbox 3d: $(x3d)"
+  echo quit
+) | SDL_VIDEODRIVER=offscreen timeout 600 $Q3D $EFI -drive file=$D,format=raw,if=virtio $NX > teste/q-x3d.log 2>&1
 # ---------------------------------------------------------------- processador: fileira no medio, carrossel e fileira no leve
 # Copia do disco do bloco principal (perfil thiago em Consoles), sem o interruptor de parar o giro ($Q0). O nivel do perfil
 # vem do registro (a linha do login: scrapcade: desempenho N no perfil ...) e e posto no medio e depois no leve. A maquina
