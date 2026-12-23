@@ -29,6 +29,9 @@
     connmanctl services 2>&1
     echo "== controles"
     grep -E "^N:|^H:" /proc/bus/input/devices | paste - - 2>/dev/null
+    echo "== firmwares que faltaram"
+    fw=$(dmesg | sed -n 's/.*Direct firmware load for \([^ ]*\) failed.*/\1/p' | sort -u)
+    echo "${fw:-nenhum}"
     echo "== avisos do kernel"
     dmesg | grep -iE "firmware|fail|error|wlan|wifi|eth|r8169|iwl|brcm|ath|rtw|radeon|i915|nouveau|drm" | tail -60
   } > $D 2>&1

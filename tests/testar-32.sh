@@ -101,6 +101,9 @@ tee -a $R < teste/bibliotecas-32.txt | grep -v "^aviso"
 /usr/bin/python3 "$TOS/tests/cobertura.py" "$TOS/output/i686" --arch i686 \
   --anterior "$TOS/tests/dados/cobertura-anterior.txt" > teste/cobertura-32.txt 2>&1 || falhas=$((falhas+1))
 tee -a $R < teste/cobertura-32.txt
+# firmwares: so o que o WHENCE cita, com as licencas, e nada da lista de fora (nem das linhas -32)
+/usr/bin/python3 "$TOS/tests/conferir-firmware.py" "$TOS/output/i686" --arch i686 > teste/firmware-32.txt 2>&1 || falhas=$((falhas+1))
+tee -a $R < teste/firmware-32.txt
 if [ $falhas -eq 0 ]; then
   cat $I/atualizacao/BUILD_ID > teste/aprovado-32
   echo "APROVADO 32 bits: compilacao $(cat teste/aprovado-32)"

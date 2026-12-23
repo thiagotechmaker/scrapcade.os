@@ -1,0 +1,42 @@
+
+--------------------------------------------------------------------------
+
+Driver: iwlwifi - Intel Wireless Wifi
+
+Acrescentado pelo ScrapCade OS: trecho do WHENCE da etiqueta 20261124 do linux-firmware, só com os arquivos trazidos dela.
+
+File: intel/iwlwifi/iwlwifi-sc-a0-wh-b0-101.ucode
+Link: iwlwifi-sc-a0-wh-b0-101.ucode -> intel/iwlwifi/iwlwifi-sc-a0-wh-b0-101.ucode
+Version: 98.80584591.0
+
+File: intel/iwlwifi/iwlwifi-sc-a0-gf-a0-100.ucode
+Link: iwlwifi-sc-a0-gf-a0-100.ucode -> intel/iwlwifi/iwlwifi-sc-a0-gf-a0-100.ucode
+Version: 97.25f6c331.0
+
+Licence: Redistributable. See LICENCE.iwlwifi_firmware for details
+SPDX-License-Identifier: LicenseRef-LICENCE.iwlwifi_firmware
+
+--------------------------------------------------------------------------
+
+Driver: btusb - Bluetooth USB driver
+
+Acrescentado pelo ScrapCade OS: trecho do WHENCE da etiqueta 20261124 do linux-firmware, só com os arquivos trazidos dela.
+
+Link: rtl_bt/rtl8761a_config.bin -> rtl8761bu_config.bin
+File: rtl_bt/rtl8761cu_fw.bin
+File: rtl_bt/rtl8761cu_config.bin
+
+Licence: Redistributable. See LICENCE.rtlwifi_firmware.txt for details.
+SPDX-License-Identifier: LicenseRef-LICENCE.rtlwifi_firmware.txt
+
+--------------------------------------------------------------------------
+
+Driver: i915 - Intel Graphics driver
+
+Acrescentado pelo ScrapCade OS: trecho do WHENCE da etiqueta 20261124 do linux-firmware, só com os arquivos trazidos dela.
+
+File: i915/xe3lpd_3002_dmc.bin
+Version: DMC API/APB ver 2 release 31 for Xe3LPD_3002
+
+License: Redistributable. See LICENSE.i915 for details
+SPDX-License-Identifier: LicenseRef-LICENSE.i915
