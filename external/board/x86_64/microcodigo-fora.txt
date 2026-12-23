@@ -1,0 +1,18 @@
+# Modelos de processador Intel (família-modelo, como no nome dos arquivos do intel-microcode) cujas correções não vão
+# na frente do initrd, porque só saem em servidor. Conferidos no releasenote.md do intel-microcode 20260512 (coluna de
+# produtos); os antigos que não aparecem lá, pelo nome do chip. Modelo que também sai em desktop, notebook ou estação
+# de trabalho fica (06-55, 06-6a e 06-8f têm Xeon W). Lido pelo post-image-efi.sh e pelo tests/conferir-initrd.py.
+06-1d  # Xeon 7400 (Dunnington): só servidor
+06-2e  # Nehalem-EX: só servidor
+06-2f  # Westmere-EX: só servidor
+06-4d  # Atom C2000 (Avoton e Rangeley): só servidor
+06-56  # Broadwell-DE (Xeon D): só servidor
+06-57  # Xeon Phi (Knights Landing): só servidor
+06-5f  # Atom C3000 (Denverton): só servidor
+06-6c  # Ice Lake-D: só servidor
+06-85  # Xeon Phi (Knights Mill): só servidor
+06-86  # Atom P5900 (Snow Ridge): só servidor
+06-ad  # Granite Rapids: só servidor
+06-ae  # Granite Rapids-D: só servidor
+06-af  # Sierra Forest: só servidor
+06-cf  # Emerald Rapids: só servidor

@@ -78,3 +78,8 @@ grep -q '^BR2_x86_64=y' "$BR2_CONFIG" || FW_ARCH="--arch i686"
 python3 "$BOARD_DIR/escolher-firmware.py" --alvo "$TARGET_DIR" --pacote "$(ls -d "$BUILD_DIR"/linux-firmware-* | tail -1)" \
 	--lista "$BOARD_DIR/firmware-lista.txt" --donos "$BUILD_DIR/packages-file-list.txt" $FW_ARCH \
 	--relatorio "$BINARIES_DIR/firmware.txt"
+
+# ScrapCade: licencas do microcodigo que vai na frente do initrd (post-image-efi.sh): a da Intel, e a da AMD junto das
+# do linux-firmware (depois do escolher-firmware.py, que refaz aquela pasta)
+install -D -m 0644 "$(ls -d "$BUILD_DIR"/intel-microcode-* | tail -1)/license" "$TARGET_DIR/usr/share/licenses/intel-microcode/license"
+install -m 0644 "$(ls -d "$BUILD_DIR"/linux-firmware-* | tail -1)/LICENSE.amd-ucode" "$TARGET_DIR/usr/share/licenses/linux-firmware/LICENSE.amd-ucode"

@@ -29,6 +29,9 @@
     connmanctl services 2>&1
     echo "== controles"
     grep -E "^N:|^H:" /proc/bus/input/devices | paste - - 2>/dev/null
+    echo "== microcodigo"
+    uc=$(dmesg | grep -i 'microcode' | head -5)
+    echo "${uc:-nenhuma linha do nucleo}"
     echo "== firmwares que faltaram"
     fw=$(dmesg | sed -n 's/.*Direct firmware load for \([^ ]*\) failed.*/\1/p' | sort -u)
     echo "${fw:-nenhum}"

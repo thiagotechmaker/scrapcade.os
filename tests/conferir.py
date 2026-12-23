@@ -48,6 +48,7 @@ ESPERADO = [
      "CD/DVD: o LRPS2 abre o disco de PS2 pelo leitor (com BIOS_DO_USUARIO; sem ela, pulado)"),
     (r"cobertura: nenhuma piorou", "nenhuma medida de cobertura piorou"),
     (r"firmware: nenhum fora da lista, licencas presentes", "firmwares só do WHENCE, com as licenças"),
+    (r"initrd: microcodigo intel", "microcódigo Intel e AMD na frente do initrd, sem servidor"),
     (r"telas: (\d+) de \1\b", "o menu em todas as placas de video virtuais"),
 ]
 

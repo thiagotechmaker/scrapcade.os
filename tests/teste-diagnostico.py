@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Confere que o S98diagnostico escreve o diagnostico inteiro mesmo quando quem o chamou termina antes do fim da espera,
-# e a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir).
+# a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir) e a do
+# microcodigo (as linhas "microcode:" do comeco do boot, que o tail dos avisos do kernel cortaria).
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
 # do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal. Aqui um terminal falso faz o papel do tty1,
 # e um dmesg falso, o do nucleo.
@@ -75,6 +76,15 @@ with tempfile.TemporaryDirectory() as d:
     texto = roda(d, REDE)
 caso("sem firmware faltando: nenhum", "== firmwares que faltaram\nnenhum\n== avisos do kernel" in texto,
      f"(arquivo: ...{texto[-300:]!r})")
+caso("sem linha do microcodigo: nenhuma", "== microcodigo\nnenhuma linha do nucleo\n== firmwares que faltaram" in texto,
+     f"(arquivo: ...{texto[-300:]!r})")
+MICRO = ("[    0.000000] microcode: Current revision: 0x000000f4\n"
+         "[    0.000000] microcode: Updated early from: 0x000000f0\n")
+DRM = "".join(f"[    6.{i:03d}] [drm] amdgpu 0000:03:00.0: linha {i}\n" for i in range(100))
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, MICRO + DRM + REDE)
+caso("as linhas do microcodigo na secao delas, mesmo com muitos avisos do kernel depois",
+     "== microcodigo\n" + MICRO + "== firmwares que faltaram" in texto, f"(arquivo: ...{texto[-300:]!r})")
 
 print("diagnostico: conferido" if falhas == 0 else f"diagnostico: {falhas} falha(s)")
 sys.exit(1 if falhas else 0)
