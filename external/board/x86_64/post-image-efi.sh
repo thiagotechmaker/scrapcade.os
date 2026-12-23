@@ -33,6 +33,22 @@ cp "$B/initramfs/logo32.raw" "$B/initramfs/logo16.raw" "$B/initramfs/barra32.raw
 chmod 755 "$I/init"
 ( cd "$I" && find . | cpio -o -H newc --quiet | gzip -9 ) > "$BINARIES_DIR/tos-initrd.gz"
 
+# Correcoes do processador na frente do initrd, num cpio sem compressao com os nomes que o nucleo procura: ele as
+# aplica no comeco do boot (o carregamento tardio esta desligado no nucleo). Intel: as do pacote intel-microcode (a
+# pasta da versao em uso; images/intel-ucode guarda arquivos de versoes antigas), menos os modelos so de servidor de
+# microcodigo-fora.txt. AMD: as do linux-firmware. As licencas vao para o sistema no post-build.sh.
+UC=$BUILD_DIR/tos-microcodigo
+rm -rf "$UC" "$UC.cpio"; mkdir -p "$UC/kernel/x86/microcode"
+fora=" $(sed 's/#.*//' "$B/microcodigo-fora.txt" | awk 'NF {printf "%s ", $1}')"
+for f in "$(ls -d "$BUILD_DIR"/intel-microcode-* | tail -1)"/intel-ucode/*; do
+  n=$(basename "$f"); case "$fora" in *" ${n%-*} "*) continue ;; esac
+  cat "$f"
+done > "$UC/kernel/x86/microcode/GenuineIntel.bin"
+cat "$(ls -d "$BUILD_DIR"/linux-firmware-* | tail -1)"/amd-ucode/microcode_amd*.bin > "$UC/kernel/x86/microcode/AuthenticAMD.bin"
+( cd "$UC" && find kernel | LC_ALL=C sort | cpio -o -H newc --quiet -R 0:0 --reproducible ) > "$UC.cpio"
+cat "$UC.cpio" "$BINARIES_DIR/tos-initrd.gz" > "$BINARIES_DIR/tos-initrd.gz.novo"
+mv "$BINARIES_DIR/tos-initrd.gz.novo" "$BINARIES_DIR/tos-initrd.gz"
+
 cp "$B/grub-live.cfg" "$BINARIES_DIR/efi-part/EFI/BOOT/grub.cfg"
 
 # GRUB para disco GPT (instalar ao lado do Windows): o boot*.efi padrao procura a configuracao em (hd0,msdos1);

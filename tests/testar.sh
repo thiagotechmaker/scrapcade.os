@@ -260,6 +260,9 @@ fi   # fim da parte principal
   --anterior "$TOS/tests/dados/cobertura-anterior.txt" 2>&1 | tee -a $R >&2
 # firmwares: so o que o WHENCE cita, com as licencas, e nada da lista de fora (o conferir.py confere a linha final)
 /usr/bin/python3 "$TOS/tests/conferir-firmware.py" "$TOS/output/x86_64" 2>&1 | tee -a $R >&2
+# microcodigo na frente do initrd, sem os modelos de servidor, e as licencas dele no sistema (o conferir.py confere a linha)
+/usr/bin/python3 "$TOS/tests/conferir-initrd.py" "$TOS/output/x86_64/images/atualizacao/initrd.gz" \
+  --fora "$TOS/external/board/x86_64/microcodigo-fora.txt" --alvo "$TOS/output/x86_64/target" 2>&1 | tee -a $R >&2
 if /usr/bin/python3 -c "import PIL" 2>/dev/null; then
   rm -f teste/aprovado
   if /usr/bin/python3 "$TOS/tests/conferir.py" "$TOS/teste" "$TOS/tests/referencias" "$1" && \
