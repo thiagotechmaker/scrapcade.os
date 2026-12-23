@@ -2,8 +2,6 @@
 # Todo driver de placa de video e modulo, para o tos-tela poder deixar de lado (modo de compatibilidade, driver
 # que falhou, VirtualBox). Sem driver, a tela que a BIOS ou o UEFI montou vira a tela simples (simpledrm).
 CONFIG_DRM_AMDGPU=m
-CONFIG_DRM_AMDGPU_SI=y
-CONFIG_DRM_AMDGPU_CIK=y
 CONFIG_DRM_RADEON=m
 CONFIG_DRM_NOUVEAU=m
 CONFIG_DRM_VMWGFX=m
@@ -73,6 +71,10 @@ CONFIG_SND_HDA_INTEL=y
 CONFIG_EFIVAR_FS=y
 
 # --- rede: cabo (PCs e notebooks), USB (adaptadores e celular roteando) e Wi-Fi de varias marcas e epocas
+# o 6.18 separou as tabelas antigas do iptables, que o firewall do ConnMan usa: sem estas duas, o IP_NF_FILTER
+# da linux.config fica de fora
+CONFIG_NETFILTER_XTABLES_LEGACY=y
+CONFIG_IP_NF_IPTABLES_LEGACY=y
 CONFIG_WLAN_VENDOR_INTEL=y
 CONFIG_IWLDVM=m
 CONFIG_IWLMVM=m
@@ -167,6 +169,17 @@ CONFIG_HID_PLAYSTATION=m
 CONFIG_PLAYSTATION_FF=y
 CONFIG_CPU_FREQ_GOV_POWERSAVE=y
 CONFIG_CPU_FREQ_GOV_ONDEMAND=y
+# ScrapCade: o que todo PC atual espera (desenho da v0.25, decisao 2). O VMD continua mais abaixo.
+CONFIG_PCI_MSI=y
+CONFIG_X86_X2APIC=y
+CONFIG_IRQ_REMAP=y
+CONFIG_INTEL_IOMMU=y
+CONFIG_AMD_IOMMU=y
+CONFIG_IOMMU_DEFAULT_PASSTHROUGH=y
+# AMD de 2012 a 2015 (GCN 1 e 2) ficam no radeon, como hoje, e sem Vulkan (decisao 6): o amdgpu nem tenta,
+# e uma versao futura do nucleo nao troca sozinha
+# CONFIG_DRM_AMDGPU_SI is not set
+# CONFIG_DRM_AMDGPU_CIK is not set
 # --- achar o pen drive e o disco em notebooks mais novos (sem isso o initrd fica "procurando o sistema"):
 # portas USB-C/USB4 (Thunderbolt), leitores de cartao Realtek, SD por ACPI, Intel VMD (SSD NVMe atras do VMD),
 # controladores xHCI da Renesas (placas USB 3.0 antigas) e da plataforma, IDE/SATA antigo (PIIX)
