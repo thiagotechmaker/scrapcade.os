@@ -6,6 +6,28 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+### Adicionado
+- Núcleo Linux 6.18.70 (antes 6.12.47) com os drivers por tipo de peça, a partir da configuração do Arch Linux: rede por cabo, Wi-Fi e Bluetooth (também por USB), som, discos e cartões, controles, teclas e bateria de notebook, chips dos mini-PCs Atom, velocidade do processador e máquinas virtuais (também as placas de rede AMD PCnet, DEC Tulip e VMware, que o QEMU, o VirtualBox e o VMware imitam). Pela lista pública de peças de PC, a rede por cabo sem driver cai de 3,4% para 0,6% dos PCs, o Wi-Fi que não funciona de 8,6% para 4,8% e o vídeo sem driver de 1,3% para 0,4%.
+- O SSD dos notebooks Intel com VMD (RST) aparece: o núcleo agora liga o VMD, que dependia do MSI. Sem teste num notebook desses.
+- Os firmwares que os drivers pedem, só os que podem ser distribuídos, com as licenças. Inclusive os da NVIDIA, que dão o 3D da GTX 900 em diante com o driver aberto (sem teste numa NVIDIA de verdade; na GTX 900 e na GTX 1000, sem a velocidade cheia).
+- Correções de microcódigo Intel e AMD, aplicadas no começo do boot.
+- No PC de 64 bits, Vulkan na AMD (RADV) e na NVIDIA (NVK) e o Zink, e o X do Xbox e do PS3 passa a desenhar pela placa de vídeo. Pela lista pública de peças, o vídeo com Vulkan sobe de 19,9% para 42,3% dos PCs.
+- PS3: usa Vulkan quando a placa de vídeo tem; sem ele, OpenGL. A escolha fica no registro do PS3.
+- Notebook Intel com alto-falante e microfone no processador de som (SOF): quando o HDA não acha alto-falante, o som liga de novo pelo SOF, uma vez por partida. Antes ficava mudo. Sem teste num notebook desses.
+- O diagnostico.txt mostra o núcleo e se os módulos dele estão no sistema, as correções do processador, o vídeo 3D (Vulkan e OpenGL pela placa ou pelo processador), o som, os discos e os firmwares que faltaram.
+
+### Mudado
+- Atualização: o núcleo e o sistema sempre do mesmo par. Logo depois de montar o sistema, o initrd confere se ele tem os módulos do núcleo que ligou. Se não tem, a versão nova em teste volta sozinha para a anterior, também no pen drive de 1 GB, com ou sem a SCRAP-DADOS, e a entrada "Sistema anterior" do menu reinicia pela entrada normal.
+- AMD de 2012 a 2015 (GCN 1 e 2) seguem no driver radeon: o 3D continua, sem Vulkan.
+- O sistema não leva mais as ferramentas de compilar que vinham com o Mesa (Clang e SPIR-V): 108 MB a menos dentro dele. A construção para se o sistema, o núcleo e o initrd somarem mais de 950 MB.
+- O .iso de 64 bits passa de ~730 MB para ~860 MB; o de 32 bits, de ~500 MB para ~510 MB.
+- A bateria automática testa 8 placas de rede por cabo, os discos NVMe, SATA e cartão, e a atualização que volta sozinha: com o núcleo errado, sem a SCRAP-DADOS e pela entrada "Sistema anterior" no pen drive de 1 GB.
+
+### Corrigido
+- A opção Energia do painel Sistema ficava "fixa neste computador" em todo PC: o núcleo não tinha o controle de velocidade do processador. Agora tem (Intel, AMD e, nos PCs antigos, pela ACPI), e a opção vale.
+- O diagnostico.txt voltou a sair completo a cada partida: desde a v0.20.0 ficava só com a linha da tela.
+- O pen drive de 1 GB sem a SCRAP-DADOS não reinicia mais em laço na terceira tentativa de uma versão nova.
+
 ## [0.24.3-beta] - 2026-12-22
 
 ### Corrigido

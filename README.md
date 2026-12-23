@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/vers%C3%A3o-v0.24.3--beta-orange" alt="versão v0.24.3-beta">
   <img src="https://img.shields.io/badge/arquitetura-x86__64%20%7C%20i686-informational" alt="arquitetura x86_64 e i686">
-  <img src="https://img.shields.io/badge/base-Linux%206.12%20%2B%20Buildroot%202026.02-lightgrey" alt="base Linux 6.12 e Buildroot 2026.02">
+  <img src="https://img.shields.io/badge/base-Linux%206.18%20%2B%20Buildroot%202026.02-lightgrey" alt="base Linux 6.18 e Buildroot 2026.02">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPLv3-blue" alt="licença GPLv3">
 </p>
 
@@ -55,18 +55,24 @@ Para ligar: PC de 64 bits com 2 GB de memória, ou PC de 32 bits (Pentium 4, Pen
 
 | Máquina | Boot | Vídeo | Som | Rede | Situação |
 |---|---|---|---|---|---|
-| QEMU x86_64 (UEFI e BIOS) | ✅ | ✅ | ✅ | ✅ | testado a cada versão (`tests/testar.sh`), em 7 placas de vídeo virtuais |
+| QEMU x86_64 (UEFI e BIOS) | ✅ | ✅ | ✅ | ✅ | testado a cada versão (`tests/testar.sh`), em 7 placas de vídeo e 8 placas de rede virtuais, e com disco NVMe, SATA e cartão |
 | QEMU i386 (Atom N270, BIOS) | ✅ | ✅ | — | ✅ | testado a cada versão (`tests/testar-32.sh`), em 3 placas de vídeo virtuais |
 
-Sem driver de vídeo, ou com um driver que falha, o menu usa a tela que o próprio PC montou, desenhada pelo processador. Ainda sem teste: NVIDIA, notebooks, VirtualBox e VMware de verdade.
+Sem driver de vídeo, ou com um driver que falha, o menu usa a tela que o próprio PC montou, desenhada pelo processador.
+
+- **Testado:** nas máquinas virtuais, as 7 placas de vídeo, as 8 redes por cabo, NVMe, SATA e cartão, e o som HDA.
+- **Deve funcionar, sem teste:** NVIDIA da GTX 900 em diante, com o driver aberto; som SOF de notebooks Intel; SSD dos notebooks Intel com VMD (RST); VirtualBox, VMware e Hyper-V de verdade; notebooks. Se você tem um desses, conte na [issue #1](https://github.com/thiagotechmaker/scrapcade.os/issues/1).
+- **Não funciona:** o driver oficial da NVIDIA; velocidade cheia na GTX 900 e na GTX 1000; Wi-Fi Broadcom BCM4311, 4312, 4318, 4321 e 4322; Vulkan nas Intel de 3ª a 5ª geração; Vulkan nas AMD de 2012 a 2015 (o 3D delas continua).
 
 <details><summary>Ver os drivers incluídos</summary>
 
-- **Vídeo:** Intel (i915, crocus, iris), AMD (amdgpu, radeon, radeonsi, r300, r600), NVIDIA (nouveau: 3D até a GTX 750; da GTX 900 em diante, só a imagem, até a v0.25), máquinas virtuais (QEMU, QXL, virtio e VMware), Vulkan (ANV, lavapipe), desenho pela CPU (llvmpipe) e a tela simples do PC, quando não há driver.
-- **Som:** Intel HDA e placas USB, com PipeWire.
-- **Rede com cabo:** Intel, Realtek, Atheros, Broadcom, Marvell, nForce, VIA e adaptadores USB.
-- **Wi-Fi:** Intel, Atheros, Ralink/MediaTek e Realtek, com os firmwares redistribuíveis.
+- **Vídeo:** Intel (i915, xe, crocus, iris), AMD (amdgpu, radeon, radeonsi, r300, r600), NVIDIA (nouveau, com o firmware da NVIDIA da GTX 900 em diante), máquinas virtuais (QEMU, QXL, virtio, VMware e Hyper-V), Vulkan na versão de 64 bits (ANV, RADV, NVK e lavapipe), Zink, desenho pela CPU (llvmpipe) e a tela simples do PC, quando não há driver.
+- **Som:** Intel HDA, SOF dos notebooks Intel (quando o HDA não acha alto-falante) e placas USB, com PipeWire.
+- **Rede com cabo:** Intel, Realtek, Atheros, Broadcom, Marvell, nForce, VIA, AMD, DEC, as placas das máquinas virtuais (virtio, VMware e Hyper-V) e adaptadores USB.
+- **Wi-Fi:** Intel, Atheros, Ralink/MediaTek, Realtek, Broadcom e Marvell, também os adaptadores USB, com os firmwares redistribuíveis.
 - **Controles:** Xbox, PlayStation 3/4/5, Switch, Steam e genéricos (banco do SDL2), Bluetooth e assistente para controle desconhecido.
+- **Discos:** SATA, NVMe (também atrás do VMD dos notebooks Intel), cartão SD, pen drive e leitor de CD e DVD.
+- **Processador:** correções de microcódigo Intel e AMD no começo do boot, e a velocidade que muda conforme o uso (Intel, AMD e, nos PCs antigos, pela ACPI).
 
 </details>
 
