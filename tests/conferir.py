@@ -46,6 +46,7 @@ ESPERADO = [
     (r"disco ps2 aviso: aviso Disco de PlayStation 2 no leitor", "CD/DVD: o disco de PS2 vai para a fileira"),
     (r"disco ps2: (\(SYSTEM\.CNF\) Detected PS2 Disc = cdrom0:\\SLUS_999\.99;1|pulado)",
      "CD/DVD: o LRPS2 abre o disco de PS2 pelo leitor (com BIOS_DO_USUARIO; sem ela, pulado)"),
+    (r"cobertura: nenhuma piorou", "nenhuma medida de cobertura piorou"),
     (r"telas: (\d+) de \1\b", "o menu em todas as placas de video virtuais"),
 ]
 

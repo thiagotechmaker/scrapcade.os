@@ -154,6 +154,8 @@ qemu-system-x86_64 -m 2048 -bios /usr/share/ovmf/OVMF.fd \
 
 A bateria automática (`bash tests/testar.sh`) faz isso em BIOS e UEFI, passa por cada tela e opção e compara com as telas de referência em `tests/referencias`. Só uma compilação aprovada por ela pode ser publicada (`scripts/publicar-versao.ps1`).
 
+A bateria também mede quantos PCs teriam rede, Wi-Fi e vídeo com o sistema (`tests/cobertura.py`): ela cruza os drivers, os firmwares e o Vulkan da imagem com uma lista de peças de PC e de quantos PCs têm cada uma, e reprova se uma das medidas piorar. A lista (`tests/dados/pecas-pci.tsv`) traz, em outro formato, só algumas seções da [linuxhw/DevicePopulation](https://github.com/linuxhw/DevicePopulation), do Linux Hardware Project (março de 2023), e é usada sob a licença [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Capas, dados e organização automática
 
 - **Pasta "Jogos novos"** (`/userdata/Jogos novos`): o jogo copiado ali vai sozinho para o console certo. Vale ROM solta, `.zip` com a ROM dentro, CD (`.cue` + `.bin`: PlayStation, Saturn, Sega CD, PC Engine CD ou 3DO pelo começo da primeira faixa, com as faixas junto), Neo Geo (a BIOS que vier junto vira `neogeo.zip`), arcade do FBNeo e imagens de disco (`.iso`, `.rvz`: GameCube, Wii, PSP, PS1, PS2, Xbox ou 3DO pelo cabeçalho do disco). Jogos que são pastas (ScummVM, RPG Maker, PS3) ganham um atalho no menu sozinhos. Arquivo que chegou há menos de 10 s espera a próxima volta (o `.bin` e o `.cue` do mesmo disco chegam juntos). O que não for reconhecido vai para `nao_reconhecidos`. Ainda não reconhecido: `.chd` (vai para o PlayStation; o de outro console vai na pasta dele à mão).

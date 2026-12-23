@@ -255,6 +255,9 @@ fi   # fim da parte principal
 [ "$PARTE" = extras ] || source "$TOS/tests/testar-disco.sh"   # CD e DVD: com tudo, principal ou disco
 { [ "$PARTE" = tudo ] || [ "$PARTE" = extras ]; } && source "$TOS/tests/testar-extra.sh"   # pen drive, tema proprio, perfis, instalar no HD, atualizacao
 [ "$PARTE" = tudo ] || exit 0   # as metades nao conferem: o testar-rapido.sh confere tudo junto
+# cobertura: drivers, firmwares e Vulkan contra a lista publica de pecas (o conferir.py confere a linha final)
+/usr/bin/python3 "$TOS/tests/cobertura.py" "$TOS/output/x86_64" --arch x86_64 \
+  --anterior "$TOS/tests/dados/cobertura-anterior.txt" 2>&1 | tee -a $R >&2
 if /usr/bin/python3 -c "import PIL" 2>/dev/null; then
   rm -f teste/aprovado
   if /usr/bin/python3 "$TOS/tests/conferir.py" "$TOS/teste" "$TOS/tests/referencias" "$1" && \
