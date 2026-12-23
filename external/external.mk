@@ -40,3 +40,24 @@ define TOS_JUNTAR_FIRMWARE
 	cat $(BR2_EXTERNAL_TOS_PATH)/board/x86_64/firmware-$(TOS_FIRMWARE_ETIQUETA).whence >> $(@D)/WHENCE
 endef
 LINUX_FIRMWARE_POST_EXTRACT_HOOKS += TOS_JUNTAR_FIRMWARE
+
+# ScrapCade: Vulkan da AMD (RADV) e da NVIDIA (NVK) no Mesa de 64 bits (desenho, decisão 5), sem mexer no Buildroot
+ifeq ($(BR2_x86_64)$(BR2_PACKAGE_MESA3D_VULKAN_DRIVER),yy)
+TOS_MESA3D_CRATES = paste@1.0.14 syn@2.0.87 quote@1.0.35 proc-macro2@1.0.86 unicode-ident@1.0.12 rustc-hash@2.1.1
+MESA3D_VULKAN_DRIVERS-y += amd nouveau
+# com o Rusticl ligado, o mesa3d.mk já põe estas duas (repetir quebra o arquivo de compilação cruzada do meson)
+ifneq ($(BR2_PACKAGE_MESA3D_RUSTICL),y)
+MESA3D_CONF_OPTS += -Drust_std=2021
+MESA3D_MESON_EXTRA_BINARIES += rust=['$(HOST_DIR)/bin/rustc','--target=$(RUSTC_TARGET_NAME)'] rust_ld='$(TARGET_CROSS)gcc'
+endif
+MESA3D_EXTRA_DOWNLOADS += $(foreach c,$(TOS_MESA3D_CRATES),\
+	https://static.crates.io/crates/$(word 1,$(subst @, ,$(c)))/$(subst @,-,$(c)).crate)
+$(MESA3D_TARGET_CONFIGURE): | host-rustc host-rust-bindgen host-cbindgen
+# o meson do Mesa roda sem baixar nada: as bibliotecas vão para o cache dele, com o nome que o .wrap espera
+define TOS_MESA3D_CRATES_NO_CACHE
+	mkdir -p $(@D)/subprojects/packagecache
+	$(foreach c,$(TOS_MESA3D_CRATES),cp $(MESA3D_DL_DIR)/$(subst @,-,$(c)).crate \
+		$(@D)/subprojects/packagecache/$(subst @,-,$(c)).tar.gz$(sep))
+endef
+MESA3D_POST_PATCH_HOOKS += TOS_MESA3D_CRATES_NO_CACHE
+endif
