@@ -3,7 +3,7 @@
 <p align="center"><img src="docs/logo.png" width="560" alt="ScrapCade OS"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-v0.24.3--beta-orange" alt="versão v0.24.3-beta">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-v0.25.0--beta-orange" alt="versão v0.25.0-beta">
   <img src="https://img.shields.io/badge/arquitetura-x86__64%20%7C%20i686-informational" alt="arquitetura x86_64 e i686">
   <img src="https://img.shields.io/badge/base-Linux%206.18%20%2B%20Buildroot%202026.02-lightgrey" alt="base Linux 6.18 e Buildroot 2026.02">
   <img src="https://img.shields.io/badge/licen%C3%A7a-GPLv3-blue" alt="licença GPLv3">
@@ -60,9 +60,9 @@ Para ligar: PC de 64 bits com 2 GB de memória, ou PC de 32 bits (Pentium 4, Pen
 
 Sem driver de vídeo, ou com um driver que falha, o menu usa a tela que o próprio PC montou, desenhada pelo processador.
 
-- **Testado:** nas máquinas virtuais, as 7 placas de vídeo, as 8 redes por cabo, NVMe, SATA e cartão, e o som HDA.
-- **Deve funcionar, sem teste:** NVIDIA da GTX 900 em diante, com o driver aberto; som SOF de notebooks Intel; SSD dos notebooks Intel com VMD (RST); VirtualBox, VMware e Hyper-V de verdade; notebooks. Se você tem um desses, conte na [issue #1](https://github.com/thiagotechmaker/scrapcade.os/issues/1).
-- **Não funciona:** o driver oficial da NVIDIA; velocidade cheia na GTX 900 e na GTX 1000; Wi-Fi Broadcom BCM4311, 4312, 4318, 4321 e 4322; Vulkan nas Intel de 3ª a 5ª geração; Vulkan nas AMD de 2012 a 2015 (o 3D delas continua).
+- **Testado:** nas máquinas virtuais, as 7 placas de vídeo, as 8 redes por cabo, NVMe, SATA e cartão, e o som HDA. Num PC de verdade: o menu, o som, a rede por cabo, o controle, suspender e a opção Energia. Num notebook Intel de 2010: o vídeo Intel com driver, o som pelo alto-falante, o controle e suspender.
+- **Deve funcionar, sem teste:** NVIDIA da GTX 900 em diante, com o driver aberto; som SOF de notebooks Intel; SSD dos notebooks Intel com VMD (RST); VirtualBox, VMware e Hyper-V de verdade; o Wi-Fi e o Bluetooth. Se você tem um desses, conte na [issue #1](https://github.com/thiagotechmaker/scrapcade.os/issues/1).
+- **Não funciona:** o driver oficial da NVIDIA; velocidade cheia na GTX 900 e na GTX 1000; Wi-Fi Broadcom BCM4311, 4312, 4318, 4321 e 4322; Bluetooth que liga como teclado e mouse, como o de alguns notebooks Dell antigos (a correção vem na v0.25.1); Vulkan nas Intel de 3ª a 5ª geração; Vulkan nas AMD de 2012 a 2015 (o 3D delas continua).
 
 <details><summary>Ver os drivers incluídos</summary>
 

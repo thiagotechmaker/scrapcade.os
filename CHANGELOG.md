@@ -6,8 +6,10 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+## [0.25.0-beta] - 2026-12-24
+
 ### Adicionado
-- Núcleo Linux 6.18.70 (antes 6.12.47) com os drivers por tipo de peça, a partir da configuração do Arch Linux: rede por cabo, Wi-Fi e Bluetooth (também por USB), som, discos e cartões, controles, teclas e bateria de notebook, chips dos mini-PCs Atom, velocidade do processador e máquinas virtuais (também as placas de rede AMD PCnet, DEC Tulip e VMware, que o QEMU, o VirtualBox e o VMware imitam). Pela lista pública de peças de PC, a rede por cabo sem driver cai de 3,4% para 0,6% dos PCs, o Wi-Fi que não funciona de 8,6% para 4,8% e o vídeo sem driver de 1,3% para 0,4%.
+- Núcleo Linux 6.18.70 (antes 6.12.47) com os drivers por tipo de peça, a partir da configuração do Arch Linux: rede por cabo, Wi-Fi e Bluetooth (também por USB), som, discos e cartões, controles, teclas e bateria de notebook, chips dos mini-PCs Atom, velocidade do processador e máquinas virtuais (também as placas de rede AMD PCnet, DEC Tulip e VMware, que o QEMU, o VirtualBox e o VMware imitam). Pela lista pública de peças de PC, a rede por cabo sem driver cai de 3,4% para 0,6% dos PCs, o Wi-Fi que não funciona de 8,6% para 0,6% (na de 32 bits, 2,6%: ela não leva o firmware das placas Wi-Fi 6E e 7, que nunca saíram em PC de 32 bits) e o vídeo sem driver de 1,3% para 0,4%.
 - O SSD dos notebooks Intel com VMD (RST) aparece: o núcleo agora liga o VMD, que dependia do MSI. Sem teste num notebook desses.
 - Os firmwares que os drivers pedem, só os que podem ser distribuídos, com as licenças. Inclusive os da NVIDIA, que dão o 3D da GTX 900 em diante com o driver aberto (sem teste numa NVIDIA de verdade; na GTX 900 e na GTX 1000, sem a velocidade cheia).
 - Correções de microcódigo Intel e AMD, aplicadas no começo do boot.
