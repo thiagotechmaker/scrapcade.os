@@ -13,7 +13,7 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 - Correções de microcódigo Intel e AMD, aplicadas no começo do boot.
 - No PC de 64 bits, Vulkan na AMD (RADV) e na NVIDIA (NVK) e o Zink, e o X do Xbox e do PS3 passa a desenhar pela placa de vídeo. Pela lista pública de peças, o vídeo com Vulkan sobe de 19,9% para 42,3% dos PCs.
 - PS3: usa Vulkan quando a placa de vídeo tem; sem ele, OpenGL. A escolha fica no registro do PS3.
-- Notebook Intel com alto-falante e microfone no processador de som (SOF): quando o HDA não acha alto-falante, o som liga de novo pelo SOF, uma vez por partida. Antes ficava mudo. Sem teste num notebook desses.
+- Notebook Intel com alto-falante e microfone no processador de som (SOF): quando o HDA não acha alto-falante, o som liga de novo pelo SOF, uma vez por partida. Antes ficava mudo. Se o SOF não subir, o som volta ao HDA e o HDMI continua funcionando. Sem teste num notebook desses.
 - O diagnostico.txt mostra o núcleo e se os módulos dele estão no sistema, as correções do processador, o vídeo 3D (Vulkan e OpenGL pela placa ou pelo processador), o som, os discos e os firmwares que faltaram.
 
 ### Mudado
