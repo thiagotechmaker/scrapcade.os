@@ -8,6 +8,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageStat
 T, REF = sys.argv[1], sys.argv[2]
 GERAR = len(sys.argv) > 3 and sys.argv[3] == "--referencias"
 LIMITE = 9.0   # % de diferenca media aceita (relogio, CPU e animacoes mudam um pouco)
+# telas de um jogo andando, diferentes a cada partida: ficam em teste/ para olhar, sem referencia nem comparacao
+SEM_REFERENCIA = {"x_freedoom_jogando", "x_freedoom_andando"}
 
 # resultados esperados no resumo (o que o teste mediu por fora: rede, portas, envio, som)
 ESPERADO = [
@@ -35,6 +37,9 @@ ESPERADO = [
     (r"ao lado do Windows: 5 particoes", "ao lado do Windows: 2 particoes novas, as 3 do Windows intactas"),
     (r"consoles novos: mastersystem pcengine atari2600 msx c64 amiga atarist sg1000 colecovision segacd",
      "consoles novos (v0.21 e v0.22) e CD de Sega CD: cada jogo na pasta certa"),
+    (r"freedoom: ([3-9]|\d{2,}) demonstracoes, 0 quedas",
+     "Freedoom: a abertura passa da demonstração de 3 jogadores (E2M4) sem o PrBoom cair nem travar"),
+    (r"freedoom aos 60 e 75 s: jogo na tela", "Freedoom: o jogo segue na tela aos 60 e 75 s"),
     (r"ps3: X abriu, sem biblioteca faltando", "PS3: o tos-jogar abre o X e o RPCS3 sem o desktop"),
     (r"xbox: X abriu, sem biblioteca faltando", "Xbox: o tos-jogar abre o X e o xemu sem o desktop"),
     (r"ps3 sem vulkan de placa: OpenGL", "PS3 sem Vulkan de placa escolhe OpenGL"),
@@ -69,6 +74,7 @@ def mini(p):
 
 
 telas = sorted(glob.glob(os.path.join(T, "z_*.ppm")), key=os.path.getmtime)
+telas = [p for p in telas if os.path.basename(p)[2:-4] not in SEM_REFERENCIA]
 os.makedirs(REF, exist_ok=True)
 if GERAR:
     for p in telas:

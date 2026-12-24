@@ -27,6 +27,7 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 - A opção Energia do painel Sistema ficava "fixa neste computador" em todo PC: o núcleo não tinha o controle de velocidade do processador. Agora tem (Intel, AMD e, nos PCs antigos, pela ACPI), e a opção vale.
 - O diagnostico.txt voltou a sair completo a cada partida: desde a v0.20.0 ficava só com a linha da tela.
 - O pen drive de 1 GB sem a SCRAP-DADOS não reinicia mais em laço na terceira tentativa de uma versão nova.
+- Freedoom: a tela de abertura fechava o jogo uns 25 s depois de abrir (até a v0.24.3, a imagem travava no mesmo ponto). A segunda demonstração é de 3 jogadores, e o PrBoom zerava um jogador vivo quando outro renascia no lugar dele. Agora renasce só o jogador que morreu, como no Doom original.
 
 ## [0.24.3-beta] - 2026-12-22
 

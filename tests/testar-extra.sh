@@ -365,13 +365,34 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
     # central de downloads (v0.22): a opcao logo abaixo de Jogos gratis mostra o Freedoom que acabou de chegar
     k esc; sleep 2; k down; sleep 1; k ret; sleep 3; shot x_central; k esc; sleep 2
     k esc; sleep 45; k right; sleep 3; shot x_freedoom_carrossel
-    k ret; sleep 30; shot x_freedoom_jogando; echo "sendkey esc 1000"; sleep 60
+    # a abertura passa as demonstracoes, e a 2a (E2M4, uns 16 s depois de abrir) tem 3 jogadores: o PrBoom caia uns 10 s
+    # depois, quando um deles renascia na partida de outro (23/12/2026; a v0.24.3 travava no mesmo ponto). A tela muda a
+    # cada partida, entao sem referencia: duas fotos (conferidas depois do laco) mostram que o jogo segue na tela, e na
+    # volta ao menu os registros contam as demonstracoes (3 ou mais: passou da de 3 jogadores sem travar) e as quedas.
+    # Imagem parada nao reprova: o jogador da demonstracao morre logo e fica uns segundos caido, sem mexer a tela
+    k ret; sleep 60; shot x_freedoom_jogando; sleep 15; shot x_freedoom_andando; echo "sendkey esc 1000"; sleep 60
+    log "freedoom: $(curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/retroarch.log)" | grep -c G_DoPlayDemo) demonstracoes, $(curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/scrapcade.log)" | sed -n '/abrindo .*Freedoom/,$p' | grep -c 'Segmentation fault') quedas"
     k c; sleep 5; shot x_troca_rapida   # Start/C: Continuar jogando com a foto do ponto salvo
-    echo quit ) | timeout 700 $Q $EFI -drive file=$D,format=raw,if=virtio \
+    echo quit ) | timeout 760 $Q $EFI -drive file=$D,format=raw,if=virtio \
       -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18082-:8080 > teste/q14.log 2>&1
   [ -f teste/z_x_freedoom_jogando.ppm ] && break
   log "QEMU caiu antes de x_freedoom_jogando (tentativa $tentativa), repetindo"
 done
+log "freedoom aos 60 e 75 s: $(/usr/bin/python3 - teste/z_x_freedoom_jogando.ppm teste/z_x_freedoom_andando.ppm \
+  teste/z_x_freedoom_carrossel.ppm <<'P'
+import sys
+from PIL import Image, ImageChops, ImageStat
+try:
+    a, b, m = (Image.open(p).convert("L").resize((160, 100)) for p in sys.argv[1:4])
+except OSError:
+    print("sem foto")
+    sys.exit()
+d = lambda x, y: ImageStat.Stat(ImageChops.difference(x, y)).mean[0] / 2.55
+menu, passo = min(d(a, m), d(b, m)), d(a, b)
+# medido em 23/12/2026: menu depois da queda x carrossel 0%, jogo x menu 23 a 29%
+print(("menu na tela" if menu < 15 else "jogo na tela") + f" ({menu:.0f}% diferente do menu, {passo:.1f}% entre as fotos)")
+P
+)"
 
 # ---------------------------------------------------------------- painel em secoes: JOGANDO, ordenar, relogio, padrao
 for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentativa
