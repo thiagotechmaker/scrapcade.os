@@ -128,4 +128,34 @@ confere start_recarrega '[ "$(cat "$RAIZ/run/tos-som.txt")" = recarregar ] && [ 
 : > "$RAIZ/chamadas"; inicia
 confere start_sem_laco '[ "$(cat "$RAIZ/run/tos-som.txt")" = "nada: ja tentou nesta partida" ] && [ ! -s "$RAIZ/chamadas" ]'
 
+# start com recarga e o SOF subindo: o cartao dele aparece no terceiro segundo, num aparelho filho do som Intel (a placa
+# de som da maquina, como o sof_sdw); a espera para ali e fica o modo automatico
+raiz; aparelho $I 0x8086 0x040100
+cat > "$RAIZ/ao-dormir" <<'X'
+if [ "$(grep -c '^sleep' "$TOS_RAIZ/chamadas")" -ge 3 ]; then
+  mkdir -p "$TOS_RAIZ/sys/bus/pci/devices/0000:00:1f.3/sof_sdw/sound/card0"
+fi
+X
+inicia
+ESPERADO="modprobe snd_intel_dspcfg dsp_driver=0
+udevadm trigger --action=add --subsystem-match=pci --sysname-match=$I
+udevadm settle -t 10
+sleep 1
+sleep 1
+sleep 1"
+confere start_sof_sobe '[ "$(cat "$RAIZ/run/tos-som.txt")" = recarregar ] && [ "$(cat "$RAIZ/chamadas")" = "$ESPERADO" ] && [ "$(cat "$RAIZ/run/modprobe.d/tos-som.conf")" = "options snd-intel-dspcfg dsp_driver=0" ]'
+
+# start com recarga e o SOF sem subir (falta topologia ou firmware para o modelo): nenhum cartao no som Intel em 15 s.
+# Volta ao HDA (dsp_driver=1), que tinha pelo menos o HDMI, em vez de deixar o PC sem som nenhum a cada partida
+raiz; aparelho $I 0x8086 0x040100
+inicia
+ESPERADO="modprobe snd_intel_dspcfg dsp_driver=0
+udevadm trigger --action=add --subsystem-match=pci --sysname-match=$I
+udevadm settle -t 10
+$(i=0; while [ $i -lt 15 ]; do echo "sleep 1"; i=$((i + 1)); done)
+modprobe snd_intel_dspcfg dsp_driver=1
+udevadm trigger --action=add --subsystem-match=pci --sysname-match=$I
+udevadm settle -t 10"
+confere start_sof_nao_sobe '[ "$(cat "$RAIZ/run/tos-som.txt")" = "recarregar: o SOF nao subiu, voltou ao HDA" ] && [ "$(cat "$RAIZ/chamadas")" = "$ESPERADO" ] && [ "$(cat "$RAIZ/run/modprobe.d/tos-som.conf")" = "options snd-intel-dspcfg dsp_driver=1" ]'
+
 echo "teste-som: $falhas falhas"; exit $falhas
