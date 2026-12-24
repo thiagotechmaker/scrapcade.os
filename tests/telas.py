@@ -27,19 +27,20 @@ LINHA = {
 }
 # caso: firmware, placa, entrada do menu de partida, o que confere alem do menu, camada esperada, reinicios esperados.
 # A ramfb (o PC sem driver) e a virtio com 3D so entram no UEFI: a BIOS nao muda nada para o menu nelas.
+# A cirrus tem driver desde a v0.25 (DRM_CIRRUS_QEMU, do linux-drivers.fragment); ate a v0.24.3 era a tela simples.
 CASOS = {
     "uefi-std":             ("uefi", "std",        "normal", "jogo", "driver",          0),
     "uefi-qxl":             ("uefi", "qxl",        "normal", "jogo", "driver",          0),
     "uefi-virtio":          ("uefi", "virtio",     "normal", "jogo", "driver",          0),
     "uefi-vmware":          ("uefi", "vmware",     "normal", "jogo", "driver-falhou",   1),
-    "uefi-cirrus":          ("uefi", "cirrus",     "normal", "jogo", "simples",         0),
+    "uefi-cirrus":          ("uefi", "cirrus",     "normal", "jogo", "driver",          0),
     "uefi-ramfb":           ("uefi", "ramfb",      "normal", "jogo", "simples",         0),
     "uefi-virtio3d":        ("uefi", "virtio3d",   "normal", "jogo", "driver",          0),
     "bios-std":             ("bios", "std",        "normal", "eco",  "driver",          0),
     "bios-qxl":             ("bios", "qxl",        "normal", "",     "driver",          0),
     "bios-virtio":          ("bios", "virtio",     "normal", "",     "driver",          0),
     "bios-vmware":          ("bios", "vmware",     "normal", "",     "driver-falhou",   1),
-    "bios-cirrus":          ("bios", "cirrus",     "normal", "",     "simples",         0),
+    "bios-cirrus":          ("bios", "cirrus",     "normal", "",     "driver",          0),
     "compat-bios-std":      ("bios", "std",        "compat", "",     "compatibilidade", 0),
     "compat-bios-qxl":      ("bios", "qxl",        "compat", "",     "compatibilidade", 0),
     "compat-bios-virtio":   ("bios", "virtio",     "compat", "",     "compatibilidade", 0),
@@ -50,7 +51,7 @@ CASOS = {
     "compat-uefi-ramfb":    ("uefi", "ramfb",      "compat", "",     "compatibilidade", 0),
     "compat-uefi-virtio3d": ("uefi", "virtio3d",   "compat", "",     "compatibilidade", 0),
     "virtualbox":           ("bios", "virtualbox", "normal", "",     "virtualbox",      0),
-    "texto-cirrus":         ("bios", "cirrus",     "texto",  "",     "simples",         0),
+    "texto-cirrus":         ("bios", "cirrus",     "texto",  "",     "driver",          0),
 }
 CASOS32 = ["bios-virtio", "bios-vmware", "bios-cirrus", "compat-bios-virtio"]
 VIDEO = {"std": ["-vga", "std"], "qxl": ["-vga", "qxl"], "virtio": ["-vga", "virtio"], "vmware": ["-vga", "vmware"],
