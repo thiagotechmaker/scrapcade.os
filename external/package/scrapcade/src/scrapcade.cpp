@@ -16,6 +16,7 @@
 #include "miniaturas.h"
 #include "meta.h"
 #include "disco.h"
+#include "aparelho.h"
 #include "leitor.h"
 #include "capas.h"
 #include "cache.h"
@@ -795,7 +796,12 @@ static void prepararSons() {
 // menu do botao de energia (o acpid manda SIGUSR1 ao ScrapCade)
 static volatile sig_atomic_t botaoEnergia = 0;
 static void onBotaoEnergia(int) { botaoEnergia = 1; }
+// O aparelho em que o menu roda (PC ou ARM), lido uma vez ao abrir
+static Aparelho::Info aparelho;
 static int energiaMenu = 0;   // 0 fechado; senao 1 + opcao destacada
+// No ARM nao ha Suspender: as opcoes de energia comecam no Reiniciar
+static int energiaPrimeira() { return Aparelho::podeSuspender(aparelho) ? 0 : 1; }
+static int energiaN() { return 4 - energiaPrimeira(); }
 static const char *ENERGIA_OPCOES[] = {"Suspender", "Reiniciar", "Desligar", "Cancelar"};      // ultimo botao ou tecla (para a protecao de tela e o desligar sozinho)
 static bool protecaoOn = false;
 static const char *FILTROS_IMG[] = {"Nenhum", "Liso", "TV de tubo"};
@@ -859,33 +865,13 @@ static void ligarSync(bool on) {
     if (on) std::ofstream("/userdata/system/configs/syncthing") << "1\n"; else remove("/userdata/system/configs/syncthing");
     std::system(on ? "/etc/init.d/S48syncthing start >/dev/null 2>&1 &" : "/etc/init.d/S48syncthing stop >/dev/null 2>&1 &");
 }
-// Desempenho automatico: mede o PC (nucleos x MHz do processador e se a placa de video desenha de verdade)
-// e escolhe os emuladores mais leves nos PCs fracos. 0 fraco, 1 medio, 2 forte.
+// Desempenho automatico: mede o aparelho (aparelho.h: no PC, nucleos x GHz; no ARM, o nucleo do processador) e se
+// a placa de video desenha de verdade, e escolhe os emuladores mais leves nos fracos. 0 fraco, 1 medio, 2 forte.
 static std::string glName;
 // OpenGL feito pelo processador (o Mesa sem placa de video que ele conheca)
 static bool glPorSoftware() { return glName.find("llvmpipe") != std::string::npos || glName.find("softpipe") != std::string::npos; }
 static const char *DESEMPENHO[] = {"Fraco (emuladores leves)", "Médio", "Forte"};
-static int medirDesempenho(std::string *conta = nullptr) {
-    int nucleos = 0; double mhz = 0;
-    std::ifstream ci("/proc/cpuinfo");
-    for (std::string l; std::getline(ci, l);) {
-        if (l.rfind("processor", 0) == 0) nucleos++;
-        if (l.rfind("cpu MHz", 0) == 0) mhz = std::max(mhz, atof(l.substr(l.find(':') + 1).c_str()));
-    }
-    std::ifstream mx("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq");
-    long khz = 0;
-    if (mx >> khz && khz > 0) mhz = khz / 1000.0;
-    double pontos = nucleos * mhz / 1000.0;   // ex.: 2 nucleos de 1,6 GHz = 3,2
-    bool softGL = glPorSoftware();
-    int c = pontos < 5 ? 0 : pontos < 14 ? 1 : 2;
-    if (softGL && c > 0) c--;
-    if (conta) {
-        char b[160];
-        snprintf(b, sizeof b, "%d núcleos de %.1f GHz%s", nucleos, mhz / 1000.0, softGL ? ", vídeo sem aceleração" : "");
-        *conta = b;
-    }
-    return c;
-}
+static int medirDesempenho(std::string *conta = nullptr) { return Aparelho::nota(aparelho, glPorSoftware(), conta); }
 static int desempenhoIdx() { int v = atoi(prefs["desempenho"].c_str()); return v < 0 || v > 2 ? 1 : v; }
 static void aplicarDesempenho(int c) {
     prefs["desempenho"] = std::to_string(c);
@@ -901,16 +887,19 @@ static void aplicarDesempenho(int c) {
 }
 // Console pesado num PC que nao aguenta: o jogo abre mesmo assim (decisao de 18/11), com o aviso na tela de abertura.
 static std::string avisoPesado(const std::string &id) {
-    static const std::set<std::string> pesados = {"ps2", "gamecube", "wii", "3ds", "xbox", "saturn", "dreamcast", "psp"};
     int d = desempenhoIdx();
-    if (id == "ps3") {
+#if defined(__x86_64__) || defined(__i386__)
+    if (id == "ps3") {   // o PS3 so existe no PC (no ARM ele fica de fora: aparelho.h)
         std::ifstream ci("/proc/cpuinfo");
         std::string t((std::istreambuf_iterator<char>(ci)), std::istreambuf_iterator<char>());
         if (t.find(" sse4_1") == std::string::npos) return "Este processador não tem SSE4.1: o PS3 não abre nele.";
         if (d < 2) return "PS3 pede um PC forte (4 núcleos ou mais e placa de vídeo): o jogo pode ficar lento.";
         return "";
     }
-    if (pesados.count(id) && d == 0) return "Este PC é fraco para este console: o jogo pode ficar lento.";
+#endif
+    if (Aparelho::pesado(aparelho, d, id))
+        return Aparelho::texto(aparelho, "Este PC é fraco para este console: o jogo pode ficar lento.",
+                               "Este aparelho é fraco para este console: o jogo pode ficar lento.");
     return "";
 }
 static void gravarMoldura(bool on) {
@@ -1631,7 +1620,13 @@ static void montarPainel() {
     painelOpts.clear();
     for (size_t i = 0; i < SECOES.size(); i++) {
         painelLinhas.push_back(-int(i) - 1);
-        for (int o : SECOES[i].opts) { painelLinhas.push_back(o); painelOpts.push_back(o); }
+        for (int o : SECOES[i].opts) {
+            // no ARM o cartao ja e o sistema (sem Instalar) e o aparelho nao suspende
+            if (o == OPT_INSTALL && !Aparelho::podeInstalar(aparelho)) continue;
+            if (o == OPT_SUSPENDER && !Aparelho::podeSuspender(aparelho)) continue;
+            painelLinhas.push_back(o);
+            painelOpts.push_back(o);
+        }
     }
 }
 static int painelPos(int opt) {
@@ -1731,7 +1726,9 @@ static std::string optLabel(int i) {
                                 : std::string("Conquistas (RetroAchievements):   Desligadas   (A entra)");
     case OPT_SYNC: return syncLigado() ? "Saves sincronizados:   ‹ Ligado ›   http://" + ipAddr() + ":8384"
                                        : std::string("Saves sincronizados:   ‹ Desligado ›");
-    case OPT_DESEMPENHO: return std::string("Desempenho deste PC:   ‹ ") + DESEMPENHO[desempenhoIdx()] + " ›";
+    case OPT_DESEMPENHO:
+        return std::string(Aparelho::texto(aparelho, "Desempenho deste PC:", "Desempenho deste aparelho:")) + "   ‹ " +
+               DESEMPENHO[desempenhoIdx()] + " ›";
     case OPT_SHADER_SIS: {
         const Game *g = current();
         if (!g) return "Filtro por console:   escolha um jogo no carrossel";
@@ -1757,7 +1754,7 @@ static std::string optLabel(int i) {
     }
     case OPT_PERFIL: return "Perfil:   " + perfilNome() + "   (A troca)";
     case OPT_ENERGIA: return energiaDisponivel() ? std::string("Energia:   ‹ ") + ENERGIA[energia] + " ›"
-                                                 : "Energia:   (fixa neste computador)";
+                                                 : Aparelho::texto(aparelho, "Energia:   (fixa neste computador)", "Energia:   (fixa neste aparelho)");
     case OPT_JOGOS: return "Trazer jogos do pen drive";
     case OPT_ARQUIVOS: return "Gerenciador de arquivos";
     case OPT_GRATIS: return "Jogos grátis";
@@ -1843,7 +1840,9 @@ static const char *optAjuda(int o) {
     case OPT_FILTRO: return "Nenhum: pixels como o console mostrava. Liso: suaviza a imagem. TV de tubo: linhas de varredura leves, como numa TV antiga.";
     case OPT_PROPORCAO: return "Original: a proporção que o console usava. 4:3: como numa TV antiga. Tela cheia: estica até as bordas. Escala inteira: pixels sempre do mesmo tamanho, sem borrar.";
     case OPT_RUNAHEAD: return "Ligado: o emulador adianta um quadro para o botão responder mais rápido, como no console de verdade. Gasta mais processador: desligue se o jogo engasgar.";
-    case OPT_FPS: return "Mostra os quadros por segundo no canto do jogo. Útil para ver se o computador está dando conta.";
+    case OPT_FPS:
+        return Aparelho::texto(aparelho, "Mostra os quadros por segundo no canto do jogo. Útil para ver se o computador está dando conta.",
+                               "Mostra os quadros por segundo no canto do jogo. Útil para ver se o aparelho está dando conta.");
     case OPT_NUCLEO: return "Troca o emulador do console do jogo selecionado, quando há mais de um (por exemplo Snes9x ou bsnes no Super Nintendo). Vale para todos os jogos desse console.";
     case OPT_RELOGIO: return "Formato da hora na barra de cima: 24 h (14:30) ou 12 h com AM e PM (02:30 PM).";
     case OPT_FUSO: return "Fuso do relógio. Brasília de fábrica; troque se você mora em outro fuso.";
@@ -1865,7 +1864,9 @@ static const char *optAjuda(int o) {
     case OPT_SONS: return "Um som curto ao andar pelo carrossel, ao escolher e ao voltar.";
     case OPT_SUSPENDER: return "Desliga a tela e quase tudo, como um console em descanso. Ao apertar o botão de energia (ou abrir a tampa) volta exatamente onde estava. O botão de energia também abre este menu.";
     case OPT_PROTECAO: return "Parado no menu por esse tempo, a tela escurece e a logo com a hora muda de lugar devagar (a imagem não marca a TV). Qualquer botão volta, sem fazer nada.";
-    case OPT_DESLIGAR: return "Parado no menu por esse tempo, o computador desliga sozinho (avisa 1 minuto antes; qualquer botão cancela). Jogando, nunca desliga.";
+    case OPT_DESLIGAR:
+        return Aparelho::texto(aparelho, "Parado no menu por esse tempo, o computador desliga sozinho (avisa 1 minuto antes; qualquer botão cancela). Jogando, nunca desliga.",
+                               "Parado no menu por esse tempo, o aparelho desliga sozinho (avisa 1 minuto antes; qualquer botão cancela). Jogando, nunca desliga.");
     case OPT_PADRAO: return "Volta tema, filtros, opções de jogo e do menu ao padrão de fábrica. Favoritos, saves, perfis e jogos ficam como estão.";
     }
     if (o == OPT_GRATIS) return "Jogos que os autores liberaram de graça: de fãs, freeware e shareware (pode baixar, jogar e passar adiante). Com A o ScrapCade baixa da fonte oficial, confere e coloca no console certo.";
@@ -1890,7 +1891,8 @@ static const char *optAjuda(int o) {
         else if (engineWant == "opengles") d = "GPU (OpenGL ES 1): para placas de vídeo bem antigas, que não têm o OpenGL ES 2.";
         else if (engineWant == "vulkan") d = "GPU (Vulkan): o mais moderno; pode ser o mais rápido em placas Intel e AMD recentes.";
         else if (engineWant == "software") d = "CPU: desenha tudo pelo processador, sem a placa de vídeo. Mais lento; use se a tela ficar preta, piscando ou com cores erradas.";
-        else d = engineName(engineWant) + ": outro jeito de desenhar que este computador oferece.";
+        else d = engineName(engineWant) + Aparelho::texto(aparelho, ": outro jeito de desenhar que este computador oferece.",
+                                                          ": outro jeito de desenhar que este aparelho oferece.");
         static std::string txt;     // a funcao devolve const char*: o texto montado fica guardado aqui
         txt = d + (engineWant != engineNow ? " Aperte A para aplicar (o ScrapCade reabre)." : " É o que está em uso agora.");
         return txt.c_str();
@@ -1906,8 +1908,9 @@ static const char *optAjuda(int o) {
     case OPT_ATUALIZAR: return "Procura a versão nova do ScrapCade na internet, baixa e confere. Jogos e saves não são mexidos, e se a nova não ligar ele volta sozinho para a anterior.";
     case OPT_INSTALL: return "Copia o ScrapCade para o HD ou SSD do computador, para ligar sem o pen drive. Na tela seguinte: apagar o disco inteiro ou instalar ao lado do Windows.";
     case OPT_INFO: return "Processador, placa de vídeo, memória, versão do ScrapCade e do kernel. Útil para pedir ajuda.";
-    case OPT_REBOOT: return "Reinicia o computador.";
-    case OPT_OFF: return "Desliga o computador. Os saves já ficam guardados.";
+    case OPT_REBOOT: return Aparelho::texto(aparelho, "Reinicia o computador.", "Reinicia o aparelho.");
+    case OPT_OFF:
+        return Aparelho::texto(aparelho, "Desliga o computador. Os saves já ficam guardados.", "Desliga o aparelho. Os saves já ficam guardados.");
     }
     return "";
 }
@@ -2086,12 +2089,13 @@ static void drawProtecao() {
 static void drawEnergia() {
     if (!energiaMenu) return;
     float u = G.u, w = std::min(G.W - 24.0f * u, 300 * u * T.escala), rh = 17 * u * T.escala;
-    float h = 22 * u + 8 * u + 4 * rh + 8 * u + 22 * u, x = (G.W - w) / 2, y = (G.H - h) / 2;
+    const int n = energiaN(), p = energiaPrimeira();   // no ARM, sem o Suspender
+    float h = 22 * u + 8 * u + n * rh + 8 * u + 22 * u, x = (G.W - w) / 2, y = (G.H - h) / 2;
     float top = whitePanel("Energia", x, y, w, h) + 8 * u;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < n; i++) {
         bool sel = energiaMenu - 1 == i;
         if (sel) G.fillRect(x, top + i * rh, w, rh, 0xFF2FD09A);
-        T.draw(ENERGIA_OPCOES[i], x + 14 * u, top + i * rh + rh / 2, 10, sel, 0xFF2B2E33);
+        T.draw(ENERGIA_OPCOES[p + i], x + 14 * u, top + i * rh + rh / 2, 10, sel, 0xFF2B2E33);
     }
     static const char *H[] = {"ud", "escolher", "a", "fazer", "b", "cancelar"};
     panelHints(H, 6, x, y + h, w);
@@ -2163,7 +2167,9 @@ static void openInfo() {
     char buf[160];
     textTitle = "Informações do sistema";
     textLines.clear();
-    textLines.push_back("Processador: " + firstLine("/proc/cpuinfo", "model name") + "  (" +
+    if (!aparelho.modelo.empty()) textLines.push_back("Aparelho: " + aparelho.modelo);   // ARM: o modelo da placa
+    textLines.push_back("Processador: " + (aparelho.arm ? aparelho.processador : firstLine("/proc/cpuinfo", "model name")) +
+                        "  (" +
                         std::to_string(sysconf(_SC_NPROCESSORS_ONLN)) + " núcleos)");
     textLines.push_back("Vídeo: " + (glName.empty() ? std::string("desenho por software") : glName));
     snprintf(buf, sizeof buf, "Memória: %lld MB livres de %lld MB", kbAvail / 1024, kbTotal / 1024);
@@ -2337,7 +2343,8 @@ static void drawBluetooth() {
     int nh = 8;
     if (btStage == 1) {
         if (!temBluetooth()) {
-            add("Nenhum Bluetooth encontrado neste computador.", 0xFFD0362B);
+            add(Aparelho::texto(aparelho, "Nenhum Bluetooth encontrado neste computador.", "Nenhum Bluetooth encontrado neste aparelho."),
+                0xFFD0362B);
             add("Um adaptador USB de Bluetooth resolve (são baratos).", 0xFF5E6269);
         } else {
             add("Coloque o controle em modo de pareamento:", 0xFF5E6269);
@@ -3336,6 +3343,7 @@ static int hdStage = 0;              // 0 fechado, 1 perguntando
 static int hdDiscos = 0;
 
 static void verSePergunta() {
+    if (!Aparelho::podeInstalar(aparelho)) { hdPode = 2; return; }   // no ARM o cartao ja e o sistema
     std::thread([] {
         bool usb = false;
         std::string d = Usb::bootDisk();
@@ -3812,11 +3820,12 @@ static bool confirmacaoInput(int b) {
 
 static bool energiaInput(int b) {
     if (!energiaMenu) return false;
-    if (b == B_UP) energiaMenu = (energiaMenu + 2) % 4 + 1;
-    if (b == B_DOWN) energiaMenu = energiaMenu % 4 + 1;
+    const int n = energiaN();
+    if (b == B_UP) energiaMenu = (energiaMenu + n - 2) % n + 1;
+    if (b == B_DOWN) energiaMenu = energiaMenu % n + 1;
     if (b == B_B) energiaMenu = 0;
     if (b == B_A) {
-        int o = energiaMenu - 1;
+        int o = energiaMenu - 1 + energiaPrimeira();   // 0 Suspender, 1 Reiniciar, 2 Desligar, 3 Cancelar
         energiaMenu = 0;
         if (o == 0) { savePrefs(); render(); if (system("/usr/bin/tos-suspender") != 0) {} ultimaTecla = SDL_GetTicks(); }
         else if (o == 1) powerOff(true);
@@ -4629,15 +4638,16 @@ static void play() {
     // Ports (PortMaster: o jogo e um script), Half-Life (Xash3D), Xbox (xemu) e PS3 (RPCS3): sem nucleo do RetroArch
     const std::string &sid = g->sys->id;
     bool port = sid == "ports" || sid == "halflife" || sid == "xbox" || sid == "ps3";
-    if ((sid == "xbox" && !isFile("/usr/bin/xemu")) || (sid == "ps3" && !isFile("/usr/bin/rpcs3"))) {
-        toast("O " + g->sys->name + " só roda no ScrapCade OS de 64 bits.", 3500);
+    // console que nao existe nesta versao (aparelho.h: PS3 e Xbox no ARM, os pesados no 32 bits)
+    if (Aparelho::fora(aparelho, sid) || (sid == "xbox" && !isFile("/usr/bin/xemu")) ||
+        (sid == "ps3" && !isFile("/usr/bin/rpcs3"))) {
+        toast("O " + g->sys->name + Aparelho::foraTexto(aparelho), 3500);
         return;
     }
     if (g->sys->id == "ports" && g->file == "PortMaster.sh" && !portMasterInstalado()) { baixarPortMaster(); return; }
     if (!port && (core.empty() || !isFile("/usr/lib/libretro/" + core + "_libretro.so"))) {
-        // a imagem de 32 bits nao leva os consoles pesados (Dreamcast, Saturn, PS2, GameCube, Wii, PSP, DS e 3DS)
-        if (sizeof(void *) == 4) toast("O " + g->sys->name + " só roda no ScrapCade OS de 64 bits.", 3500);
-        else toast("O " + g->sys->emu + " entra numa próxima versão do ScrapCade", 3500);
+        // o console que nao existe nesta versao ja saiu acima: aqui e um nucleo que ainda nao entrou
+        toast("O " + g->sys->emu + " entra numa próxima versão do ScrapCade", 3500);
         return;
     }
     lembrarLista();
@@ -4983,10 +4993,10 @@ static void aplicarDisco(const Leitor::Estado &e) {
     disco = e;
     Disco::Aviso aviso{false, "", 0};
     if (e.temDisco) {
-        // so no 64 bits: a mesma conta do play() (o 32 bits nao tem o nucleo do console)
-        bool soNo64 = sizeof(void *) == 4 && !isFile("/usr/lib/libretro/" + coreEscolhido(e.info.console) + "_libretro.so");
+        // console que nao existe nesta versao: a mesma conta do play() (aparelho.h)
+        const std::string foraT = Aparelho::fora(aparelho, e.info.console) ? Aparelho::foraTexto(aparelho) : "";
         aviso = Disco::avaliar(
-            e.info, [](const std::string &n) { return isFile("/usr/lib/libretro/" + n + "_libretro.so"); }, soNo64);
+            e.info, [](const std::string &n) { return isFile("/usr/lib/libretro/" + n + "_libretro.so"); }, foraT);
     }
     const Sys *sys = Fileira::sistema(e.info.console);
     bool jogavel = aviso.jogavel && sys;
@@ -5082,6 +5092,7 @@ int main() {
     T.regular = "/usr/share/fonts/dejavu/DejaVuSans.ttf";
     T.bold = "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf";
 
+    aparelho = Aparelho::ler();   // PC ou ARM, modelo e processador: uma vez, ao abrir
     loadPrefs();
     Idioma::carregar(prefs["idioma"] == "en");
     gravarJogoCfg();
@@ -5394,7 +5405,9 @@ int main() {
                 if (parado + 60000u > limite && !avisou) {
                     avisou = true;
                     protecaoOn = false;
-                    toast("Parado faz tempo: o computador desliga em 1 minuto. Aperte qualquer botão para continuar.", 60000);
+                    toast(Aparelho::texto(aparelho, "Parado faz tempo: o computador desliga em 1 minuto. Aperte qualquer botão para continuar.",
+                                          "Parado faz tempo: o aparelho desliga em 1 minuto. Aperte qualquer botão para continuar."),
+                          60000);
                     any = true;
                 }
                 if (parado + 60000u <= limite) avisou = false;

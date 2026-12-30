@@ -359,8 +359,9 @@ inline std::string pastaSaves(const Info &i) {
 struct Aviso { bool jogavel; std::string texto; uint32_t ms; };
 
 // O aviso de quando o disco entra e se ele vira item. temNucleo: o nucleo existe nesta versao.
-// soNo64: o console so existe no ScrapCade OS de 64 bits e este e o de 32.
-inline Aviso avaliar(const Info &i, const std::function<bool(const std::string &nucleo)> &temNucleo, bool soNo64) {
+// foraTexto: o console nao existe nesta versao, e o fim do aviso (Aparelho::foraTexto); vazio quando ele existe.
+inline Aviso avaliar(const Info &i, const std::function<bool(const std::string &nucleo)> &temNucleo,
+                     const std::string &foraTexto) {
     if (i.problema == "musica") return {false, "CD de música no leitor: o ScrapCade não toca CDs de música.", 6000};
     if (i.problema == "filme") return {false, "DVD de filme no leitor: o ScrapCade não toca filmes.", 6000};
     if (i.problema == "ilegivel")
@@ -376,7 +377,7 @@ inline Aviso avaliar(const Info &i, const std::function<bool(const std::string &
         return {true, (q.empty() ? "" : "Disco " + q + " de ") + tituloItem(i) + " no leitor", 4000};
     }
     const std::string c = "Disco de " + nomeConsole(i.console);
-    if (soNo64) return {false, c + " só roda no ScrapCade OS de 64 bits.", 6000};
+    if (!foraTexto.empty()) return {false, c + foraTexto, 6000};
     return {false, c + " por enquanto só por arquivo: copie o jogo para o ScrapCade.", 6000};
 }
 

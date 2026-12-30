@@ -1,4 +1,4 @@
-# Conferencia rapida a cada push: sintaxe dos scripts, versao e CHANGELOG, e o menu compila.
+# Conferencia rapida a cada push: sintaxe dos scripts, versao e CHANGELOG, o menu compila e os testes dele sem tela.
 # A imagem completa (Buildroot, horas) e a bateria no QEMU rodam no computador de quem compila (tests/testar.sh).
 name: verificar
 on:
@@ -61,3 +61,7 @@ jobs:
           sudo apt-get install -y -q libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libsdl2-mixer-dev \
             libcurl4-openssl-dev libssl-dev libzip-dev
           g++ -std=c++17 -Wall -D_REENTRANT $(sdl2-config --cflags) -fsyntax-only external/package/scrapcade/src/scrapcade.cpp
+
+      - name: "Menu: testes sem tela"
+        run: |
+          bash tests/miniaturas/rodar.sh

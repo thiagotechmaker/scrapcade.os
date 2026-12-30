@@ -579,3 +579,16 @@ Disco B de	Disc B of
 Disco C de	Disc C of
 Disco D de	Disc D of
 por enquanto só por arquivo: copie o jogo para o ScrapCade.	is file only for now: copy the game to ScrapCade.
+# ARM (v0.26): os textos que falam desta maquina dizem "este aparelho"
+Este aparelho é fraco para este console: o jogo pode ficar lento.	This device is weak for this console: the game may run slowly.
+Desempenho deste aparelho:	This device's performance:
+Energia:   (fixa neste aparelho)	Power:   (fixed on this device)
+Mostra os quadros por segundo no canto do jogo. Útil para ver se o aparelho está dando conta.	Shows frames per second in the corner of the game. Useful to see if the device is keeping up.
+Parado no menu por esse tempo, o aparelho desliga sozinho (avisa 1 minuto antes; qualquer botão cancela). Jogando, nunca desliga.	After this long idle in the menu, the device shuts down by itself (it warns 1 minute before; any button cancels). It never shuts down during a game.
+: outro jeito de desenhar que este aparelho oferece.	: another drawing method this device offers.
+Reinicia o aparelho.	Restarts the device.
+Desliga o aparelho. Os saves já ficam guardados.	Shuts down the device. Saves are already stored.
+Nenhum Bluetooth encontrado neste aparelho.	No Bluetooth found on this device.
+Parado faz tempo: o aparelho desliga em 1 minuto. Aperte qualquer botão para continuar.	Idle for a while: the device shuts down in 1 minute. Press any button to continue.
+só roda no ScrapCade OS para PC de 64 bits.	only runs on the 64-bit ScrapCade OS for PCs.
+Aparelho:	Device:

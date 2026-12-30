@@ -1,0 +1,28 @@
+processor	: 0
+cpu family	: 6
+model name	: Processador de Teste 3000
+cpu MHz		: 1200.000
+cpu cores	: 4
+flags		: fpu tsc msr pae cx8 apic sep cmov mmx fxsr sse sse2 ht syscall nx lm pni ssse3 sse4_1 sse4_2 popcnt
+
+processor	: 1
+cpu family	: 6
+model name	: Processador de Teste 3000
+cpu MHz		: 1200.000
+cpu cores	: 4
+flags		: fpu tsc msr pae cx8 apic sep cmov mmx fxsr sse sse2 ht syscall nx lm pni ssse3 sse4_1 sse4_2 popcnt
+
+processor	: 2
+cpu family	: 6
+model name	: Processador de Teste 3000
+cpu MHz		: 1200.000
+cpu cores	: 4
+flags		: fpu tsc msr pae cx8 apic sep cmov mmx fxsr sse sse2 ht syscall nx lm pni ssse3 sse4_1 sse4_2 popcnt
+
+processor	: 3
+cpu family	: 6
+model name	: Processador de Teste 3000
+cpu MHz		: 1200.000
+cpu cores	: 4
+flags		: fpu tsc msr pae cx8 apic sep cmov mmx fxsr sse sse2 ht syscall nx lm pni ssse3 sse4_1 sse4_2 popcnt
+

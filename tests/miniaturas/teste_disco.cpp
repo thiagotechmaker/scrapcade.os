@@ -173,24 +173,24 @@ int main() {
     auto tudo = [](const std::string &) { return true; };
     auto semGpgx = [](const std::string &n) { return n != "genesis_plus_gx"; };
     Info j; j.console = "psx"; j.marca = "1a2b3c4d";
-    Aviso a = avaliar(j, tudo, false); CHECK(a.jogavel && a.texto == "Disco de PlayStation no leitor" && a.ms == 4000);
-    j.nome = "Final Fantasy VII (USA) (Disc 1)"; CHECK(avaliar(j, tudo, false).texto == "Disco 1 de Final Fantasy VII no leitor");
+    Aviso a = avaliar(j, tudo, ""); CHECK(a.jogavel && a.texto == "Disco de PlayStation no leitor" && a.ms == 4000);
+    j.nome = "Final Fantasy VII (USA) (Disc 1)"; CHECK(avaliar(j, tudo, "").texto == "Disco 1 de Final Fantasy VII no leitor");
     j.nome = "Sister Princess 2 - Premium Fan Disc (Japan) (Disc B)";
-    CHECK(avaliar(j, tudo, false).texto == "Disco B de Sister Princess 2 - Premium Fan Disc no leitor");
-    j.nome = "Crash Bandicoot (USA)"; CHECK(avaliar(j, tudo, false).texto == "Crash Bandicoot no leitor");   // um disco so
+    CHECK(avaliar(j, tudo, "").texto == "Disco B de Sister Princess 2 - Premium Fan Disc no leitor");
+    j.nome = "Crash Bandicoot (USA)"; CHECK(avaliar(j, tudo, "").texto == "Crash Bandicoot no leitor");   // um disco so
     Info s; s.console = "segacd";   // 32 bits: o PicoDrive joga o arquivo, mas nao tem leitor
-    a = avaliar(s, semGpgx, false);
+    a = avaliar(s, semGpgx, "");
     CHECK(!a.jogavel && a.texto == "Disco de Sega CD por enquanto só por arquivo: copie o jogo para o ScrapCade." && a.ms == 6000);
     Info sat2; sat2.console = "saturn";   // 32 bits: o Saturn nem existe
-    a = avaliar(sat2, [](const std::string &n) { return n != "mednafen_saturn"; }, true);
+    a = avaliar(sat2, [](const std::string &n) { return n != "mednafen_saturn"; }, " só roda no ScrapCade OS de 64 bits.");
     CHECK(!a.jogavel && a.texto == "Disco de Sega Saturn só roda no ScrapCade OS de 64 bits.");
     Info d; d.console = "dreamcast";
-    CHECK(avaliar(d, tudo, false).texto == "Disco de Dreamcast por enquanto só por arquivo: copie o jogo para o ScrapCade.");
-    if (!PS2_PELO_LEITOR) { Info p2; p2.console = "ps2"; CHECK(!avaliar(p2, tudo, false).jogavel); }
-    Info m; m.problema = "musica"; CHECK(avaliar(m, tudo, false).texto == "CD de música no leitor: o ScrapCade não toca CDs de música.");
-    m.problema = "filme"; CHECK(avaliar(m, tudo, false).texto == "DVD de filme no leitor: o ScrapCade não toca filmes.");
+    CHECK(avaliar(d, tudo, "").texto == "Disco de Dreamcast por enquanto só por arquivo: copie o jogo para o ScrapCade.");
+    if (!PS2_PELO_LEITOR) { Info p2; p2.console = "ps2"; CHECK(!avaliar(p2, tudo, "").jogavel); }
+    Info m; m.problema = "musica"; CHECK(avaliar(m, tudo, "").texto == "CD de música no leitor: o ScrapCade não toca CDs de música.");
+    m.problema = "filme"; CHECK(avaliar(m, tudo, "").texto == "DVD de filme no leitor: o ScrapCade não toca filmes.");
     m.problema = "ilegivel";
-    CHECK(avaliar(m, tudo, false).texto == "Não deu para ler esse disco. O leitor do PC não lê GameCube, Wii, Xbox nem Dreamcast: copie esses jogos como arquivo.");
-    m.problema = "desconhecido"; a = avaliar(m, tudo, false); CHECK(!a.jogavel && a.texto == "Esse disco não é um jogo que o ScrapCade conhece.");
+    CHECK(avaliar(m, tudo, "").texto == "Não deu para ler esse disco. O leitor do PC não lê GameCube, Wii, Xbox nem Dreamcast: copie esses jogos como arquivo.");
+    m.problema = "desconhecido"; a = avaliar(m, tudo, ""); CHECK(!a.jogavel && a.texto == "Esse disco não é um jogo que o ScrapCade conhece.");
     return falhas != 0;
 }
