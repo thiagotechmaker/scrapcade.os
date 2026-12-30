@@ -1,0 +1,8 @@
+config BR2_PACKAGE_TOS_TENTATIVA
+	bool "tos-tentativa"
+	depends on BR2_aarch64
+	help
+	  Reinicia o Raspberry Pi na tentativa única de uma versão
+	  nova ("0 tryboot"), quando a atualização deixa a marca
+	  /run-tos-tentativa: o firmware liga uma vez pelo
+	  tryboot.txt e, na partida seguinte, volta ao config.txt.

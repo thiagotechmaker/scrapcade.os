@@ -10,6 +10,17 @@ mount -t sysfs sysfs /sys
 echo 0 > /proc/sys/kernel/printk
 mkdir -p /boot /lower /rw /newroot
 
+# cartao de ARM (Raspberry Pi): o cmdline.txt da pasta da versao diz qual e ela (tos.pasta=). So o initrd de ARM tem
+# o cartao.sh; no PC, PASTA fica vazia e a partida e a de sempre.
+PASTA=""; TENTA=""; VIGIA_PINGER=""; VIGIA_TEMPO=""
+[ -f /cartao.sh ] && . /cartao.sh && PASTA=$(pasta_do_cartao)
+# tentativa unica de uma versao nova (tryboot.txt): se o sistema nao chegar ao ScrapCade no prazo, o vigia do
+# aparelho reinicia o Pi, e o firmware volta para a pasta de sempre (config.txt)
+if [ -n "$PASTA" ] && tentativa_unica; then
+  TENTA=1
+  liga_vigia "$(prazo_do_vigia)"
+fi
+
 # logo do ScrapCade OS na tela grafica (UEFI ou VESA da BIOS) enquanto o sistema liga. O Linux nao mostra a
 # logo dele quando o boot e silencioso (quiet); entao o initrd desenha a nossa direto em /dev/fb0, animada como a
 # do iChroma: as letras aparecem uma a uma e uma barra de blocos corre embaixo ate o sistema assumir a tela.
@@ -84,6 +95,13 @@ tenta() {
 }
 for t in $(seq 1 120); do      # ate 60 s: pen drive USB e leitor de cartao podem demorar a aparecer
   lista=""
+  if [ -n "$PASTA" ]; then     # ARM: so a pasta da versao, e so nos discos do tipo de onde o Pi ligou
+    for d in $(discos_do_boot); do [ -b "$d" ] && lista="$lista $d"; done
+    achou=$(acha_cartao "$PASTA" $lista) && break
+    [ $t = 6 ] && fala "ScrapCade OS: procurando o sistema no cartao (pasta $PASTA/)..."
+    [ $((t % 20)) = 0 ] && fala "  discos encontrados ate agora:${lista:- nenhum}"
+    sleep 0.5; continue
+  fi
   for d in /dev/sd* /dev/nvme*n* /dev/mmcblk* /dev/vd* /dev/sr*; do [ -b "$d" ] && lista="$lista $d"; done
   if [ -n "$UUID" ]; then
     for d in $lista; do [ "$(uuid_de $d)" = "$UUID" ] && tenta $d && { achou=$d; break 2; }; done
@@ -99,6 +117,7 @@ for t in $(seq 1 120); do      # ate 60 s: pen drive USB e leitor de cartao pode
   sleep 0.5
 done
 if [ -z "$achou" ]; then
+  [ -n "$TENTA" ] && reboot -f   # tentativa unica: o Pi volta para a pasta de sempre
   [ -n "$ANIM" ] && { kill $ANIM 2>/dev/null; ANIM=""; printf '\033[2J\033[H' > /dev/tty1 2>/dev/null; }
   echo
   echo "ScrapCade OS: nao achei o sistema (boot/tos.squashfs) em nenhum disco."
@@ -118,7 +137,7 @@ echo "$achou" > /dev/null   # (a tela fica so com a logo; o disco escolhido vai 
 conv=""
 fs=$(awk '$2 == "/boot" {print $3}' /proc/mounts)
 case "$achou" in /dev/sr*) ;; *)
-  if ! grep -q "tos.vivo" /proc/cmdline && { [ "$fs" = iso9660 ] ||
+  if [ -z "$PASTA" ] && ! grep -q "tos.vivo" /proc/cmdline && { [ "$fs" = iso9660 ] ||
        { [ "$fs" = vfat ] && [ -d /boot/isolinux ] && [ ! -e /boot/tos-dados ]; }; }; then
     p=${achou##*/}; disco=$p
     [ -e /sys/class/block/$p/partition ] && disco=$(basename "$(readlink -f /sys/class/block/$p/..)")
@@ -139,7 +158,7 @@ esac
 
 # pen drive de 1 GB: a versao nova baixada esta na SCRAP-DADOS; troca agora, com o sistema ainda fechado.
 # A de agora vai para a SCRAP-DADOS como anterior (o boot volta para ela se a nova nao ligar 3 vezes).
-if [ -f /boot/boot/tos-trocar-pelos-dados ] && ! grep -q "tos.sistema=" /proc/cmdline; then
+if [ -z "$PASTA" ] && [ -f /boot/boot/tos-trocar-pelos-dados ] && ! grep -q "tos.sistema=" /proc/cmdline; then
   mount -o remount,rw /boot 2>/dev/null
   dados=$(blkid | sed -n 's/^\([^:]*\):.*LABEL="SCRAP-DADOS".*/\1/p' | head -1)
   mkdir -p /dados
@@ -170,14 +189,21 @@ if [ -f /boot/boot/tos-trocar-pelos-dados ] && ! grep -q "tos.sistema=" /proc/cm
   mount -o remount,ro /boot 2>/dev/null
 fi
 
-# atualizacao A/B: "tos.sistema=" no menu de boot escolhe o arquivo (versao anterior)
-SIS=tos.squashfs
-for a in $(cat /proc/cmdline); do case "$a" in tos.sistema=*) SIS=${a#tos.sistema=} ;; esac; done
-# versao nova ainda em teste: conta as tentativas; na terceira sem chegar ao ScrapCade, volta para a anterior
-conta_tentativa
-[ -f "/boot/boot/$SIS" ] || SIS=tos.squashfs
-mount -t squashfs -o ro "/boot/boot/$SIS" /lower
-confere_par      # o sistema tem os modulos deste nucleo? sem eles, volta para a versao anterior
+if [ -n "$PASTA" ]; then
+  # ARM: o sistema da pasta da versao. Na tentativa unica, se nao montar ou nao combinar com o nucleo, reinicia, e
+  # o firmware volta para a pasta de sempre
+  mount -t squashfs -o ro "/boot/$PASTA/tos.squashfs" /lower || { [ -n "$TENTA" ] && reboot -f; }
+  confere_par || { [ -n "$TENTA" ] && reboot -f; }
+else
+  # atualizacao A/B: "tos.sistema=" no menu de boot escolhe o arquivo (versao anterior)
+  SIS=tos.squashfs
+  for a in $(cat /proc/cmdline); do case "$a" in tos.sistema=*) SIS=${a#tos.sistema=} ;; esac; done
+  # versao nova ainda em teste: conta as tentativas; na terceira sem chegar ao ScrapCade, volta para a anterior
+  conta_tentativa
+  [ -f "/boot/boot/$SIS" ] || SIS=tos.squashfs
+  mount -t squashfs -o ro "/boot/boot/$SIS" /lower
+  confere_par      # o sistema tem os modulos deste nucleo? sem eles, volta para a versao anterior
+fi
 mount -t tmpfs -o mode=755 tmpfs /rw
 mkdir -p /rw/upper /rw/work
 mount -t overlay overlay -o lowerdir=/lower,upperdir=/rw/upper,workdir=/rw/work /newroot
@@ -185,6 +211,7 @@ mkdir -p /newroot/boot
 mount --move /boot /newroot/boot
 echo "$achou" > /newroot/run-tos-boot 2>/dev/null || true
 [ -n "$conv" ] && echo "$conv" > /newroot/run-tos-converter
+[ -n "$VIGIA_PINGER" ] && echo "$VIGIA_PINGER $VIGIA_TEMPO" > /newroot/run-tos-vigia   # a confirmacao do boot desarma
 para_logo        # a animacao usa /dev/fb0: para antes de passar o /dev para o sistema (a logo fica inteira)
 mount --move /dev /newroot/dev
 umount /proc /sys
