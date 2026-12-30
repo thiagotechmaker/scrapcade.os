@@ -2,8 +2,8 @@
 # Confere a pasta de firmware de uma construcao (a saida do Buildroot):
 # - todo arquivo e atalho de target/lib/firmware esta no WHENCE (o atalho com o mesmo alvo), ou e de outro pacote;
 # - /usr/share/licenses/linux-firmware tem o WHENCE do pacote e cada licenca citada nas secoes do que foi para a imagem;
-# - nada casa com as linhas - da firmware-lista.txt (nem com as -32, na de 32 bits).
-#   python3 tests/conferir-firmware.py <saida> [--arch i686] [--lista <firmware-lista.txt>]
+# - nada casa com as linhas - da firmware-lista.txt (nem com as -32, na de 32 bits, nem com as -arm, no ARM).
+#   python3 tests/conferir-firmware.py <saida> [--arch i686|arm64] [--lista <firmware-lista.txt>]
 import argparse, importlib.util, os, sys
 from pathlib import Path
 
@@ -36,7 +36,7 @@ def problemas(saida, arch, lista):
     donos = ef.le_donos(saida / "build" / "packages-file-list.txt")
     de_outros = {c for c, pacotes in donos.items() if pacotes - {"linux-firmware"}}
     tira = [(s, p) for s, p in ef.le_lista(Path(lista).read_text(encoding="utf-8").splitlines())
-            if s == "-" or (s == "-32" and arch == "i686")]
+            if ef.tira_em(s, arch)]
     secoes = set()
     for raiz, pastas, arquivos in os.walk(fw):
         for nome in sorted(arquivos + pastas):
@@ -62,8 +62,8 @@ def problemas(saida, arch, lista):
 
 def main(argv=None):
     a = argparse.ArgumentParser(description="Confere a pasta de firmware de uma construcao do ScrapCade OS.")
-    a.add_argument("saida", help="pasta de saida do Buildroot (output/x86_64 ou output/i686)")
-    a.add_argument("--arch", choices=("x86_64", "i686"), default="x86_64")
+    a.add_argument("saida", help="pasta de saida do Buildroot (output/x86_64, output/i686 ou output/arm64)")
+    a.add_argument("--arch", choices=("x86_64", "i686", "arm64"), default="x86_64")
     a.add_argument("--lista", default=str(BOARD / "firmware-lista.txt"), help="firmware-lista.txt")
     args = a.parse_args(argv)
     achados = problemas(args.saida, args.arch, args.lista)

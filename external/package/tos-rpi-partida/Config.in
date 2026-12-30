@@ -1,0 +1,9 @@
+config BR2_PACKAGE_TOS_RPI_PARTIDA
+	bool "tos-rpi-partida"
+	depends on BR2_aarch64
+	help
+	  Os arquivos de partida do Raspberry Pi 4 (start4.elf e
+	  fixup4.dat) e a licenca deles, do firmware oficial, em
+	  images/rpi-partida/, para o cartao.
+
+	  https://github.com/raspberrypi/firmware

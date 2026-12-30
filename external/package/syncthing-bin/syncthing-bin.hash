@@ -1,3 +1,4 @@
 # do sha256sum.txt.asc assinado da versao
 sha256  2edc416e7ed136b7c858ed5f3f02a3b8316589605e54c380228ceea7acbf0142  syncthing-linux-amd64-v2.1.7.tar.gz
 sha256  3cbee24e509011d19859a2147f641b6cfff6e63e23ad3c30a410ea79f9322bac  syncthing-linux-386-v2.1.7.tar.gz
+sha256  48e456690cd2b97e7d26b02b5ac35f62a3b36172267b144cfeaf02c993ab955c  syncthing-linux-arm64-v2.1.7.tar.gz

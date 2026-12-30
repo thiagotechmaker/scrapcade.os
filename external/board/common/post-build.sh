@@ -50,6 +50,7 @@ printf 'ScrapCade OS v%s (\\l)\n\n' "$VER" > "$TARGET_DIR/etc/issue"
 # lib/firmware o resto, menos o que outros pacotes puseram la; o relatorio vai para images/firmware.txt.
 FW_ARCH=""
 if grep -q '^BR2_i386=y' "$BR2_CONFIG"; then FW_ARCH="--arch i686"; fi
+if grep -q '^BR2_aarch64=y' "$BR2_CONFIG"; then FW_ARCH="--arch arm64"; fi
 python3 "$BOARD_DIR/escolher-firmware.py" --alvo "$TARGET_DIR" --pacote "$(ls -d "$BUILD_DIR"/linux-firmware-* | tail -1)" \
 	--lista "$BOARD_DIR/firmware-lista.txt" --donos "$BUILD_DIR/packages-file-list.txt" $FW_ARCH \
 	--relatorio "$BINARIES_DIR/firmware.txt"

@@ -53,6 +53,7 @@ jobs:
           python3 tests/teste-saida-hdmi.py
           sh tests/teste-tamanho.sh
           python3 tests/teste-ferramentas.py
+          python3 tests/teste-guarda-opengl.py
 
       - name: Versao (SemVer) e CHANGELOG
         run: |

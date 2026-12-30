@@ -300,10 +300,46 @@ with tempfile.TemporaryDirectory() as d:
     caso("conferencia: arquivo que a lista tira (e o -32 so na de 32)", rc == 1 and "a/x.bin" in saida
          and "i915/" not in saida and rc32 == 1 and "i915/kbl_dmc_ver1_04.bin" in saida32,
          f"(64: {saida[-200:]!r}; 32: {saida32[-200:]!r})")
+    tirar.write_text("-arm i915/**\n")
+    rc_arm, saida_arm = confere("--lista", str(tirar), "--arch", "arm64")
+    rc_pc, saida_pc = confere("--lista", str(tirar))
+    tirar.write_text("-32 i915/**\n")
+    rc_arm32, saida_arm32 = confere("--lista", str(tirar), "--arch", "arm64")
+    caso("conferencia: o -arm so no ARM, e o -32 nao vale no ARM", rc_arm == 1 and "i915/kbl_dmc_ver1_04.bin" in saida_arm
+         and rc_pc == 0 and rc_arm32 == 0,
+         f"(arm: {saida_arm[-200:]!r}; pc: {saida_pc[-200:]!r}; arm -32: {saida_arm32[-200:]!r})")
     ko(mods / "kernel/drivers/x/solto.ko", ["firmware=fora/solto.bin"])
     r3 = subprocess.run(cmd, capture_output=True, text=True)
     caso("a construcao para com arquivo fora do WHENCE", r3.returncode != 0 and "fora/solto.bin" in r3.stderr,
          f"(saida {r3.returncode}: {r3.stderr[-200:]!r})")
+
+# --- o ARM: --arch arm64 pela linha de comando, como no post-build. As regras -32 nao valem; as -arm tiram so no ARM.
+def roda_arch(arch, regra):
+    """O escolher numa construcao que pede o firmware do i915 (embutido), com uma regra so na lista.
+    Devolve (saida, o arquivo ficou na imagem?, o fim do stderr)."""
+    with tempfile.TemporaryDirectory() as d:
+        a = arvore(Path(d) / "build")
+        alvo = Path(d) / "target"
+        mods = alvo / "lib/modules/6.18.70"
+        mods.mkdir(parents=True)
+        (mods / "modules.builtin.modinfo").write_bytes(b"i915.firmware=i915/kbl_dmc_ver1_04.bin\0")
+        donos = Path(d) / "build" / "packages-file-list.txt"
+        donos.write_text("busybox,./bin/busybox\n")
+        lista = Path(d) / "firmware-lista.txt"
+        lista.write_text(regra + "\n")
+        r = subprocess.run([sys.executable, str(SCRIPT), "--alvo", str(alvo), "--pacote", str(a), "--lista", str(lista),
+                            "--donos", str(donos), "--arch", arch, "--relatorio", str(Path(d) / "firmware.txt")],
+                           capture_output=True, text=True)
+        return r.returncode, (alvo / "lib/firmware/i915/kbl_dmc_ver1_04.bin").exists(), r.stderr[-300:]
+
+
+r = roda_arch("arm64", "-32 i915/**")
+caso("arm64_32_nao_tira: regra -32 com --arch arm64, o arquivo fica", r[:2] == (0, True), f"({r})")
+r = roda_arch("arm64", "-arm i915/**")
+caso("arm64_tira_arm: regra -arm com --arch arm64, o arquivo sai", r[:2] == (0, False), f"({r})")
+r64, r32 = roda_arch("x86_64", "-arm i915/**"), roda_arch("i686", "-arm i915/**")
+caso("pc_ignora_arm: regra -arm com --arch x86_64 e com i686, o arquivo fica",
+     r64[:2] == (0, True) and r32[:2] == (0, True), f"(64: {r64}; 32: {r32})")
 
 # --- firmwares avulsos de uma etiqueta mais nova do linux-firmware: o external.mk, o .hash e o trecho do WHENCE
 mk = (RAIZ / "external" / "external.mk").read_text(encoding="utf-8")

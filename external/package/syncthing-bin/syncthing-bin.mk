@@ -7,6 +7,8 @@
 SYNCTHING_BIN_VERSION = 2.1.7
 ifeq ($(BR2_x86_64),y)
 SYNCTHING_BIN_ARCH = amd64
+else ifeq ($(BR2_aarch64),y)
+SYNCTHING_BIN_ARCH = arm64
 else
 SYNCTHING_BIN_ARCH = 386
 endif

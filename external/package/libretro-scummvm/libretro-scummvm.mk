@@ -13,6 +13,12 @@ LIBRETRO_SCUMMVM_DEPENDENCIES = zlib freetype flac libvorbis libogg faad2 fluids
 # declara em dependencies.mk. Sem a "nuvem" do ScummVM (nada de conta online); bibliotecas de som e fonte do sistema.
 LIBRETRO_SCUMMVM_MAKE_OPTS = platform=unix USE_CLOUD=0 \
 	USE_SYSTEM_fluidsynth=1 USE_SYSTEM_FLAC=1 USE_SYSTEM_vorbis=1 USE_SYSTEM_z=1 USE_SYSTEM_faad=1 USE_SYSTEM_freetype=1
+# ScrapCade: no Unix o Makefile do ScummVM pede o OpenGL de PC, que o RetroArch do ARM (só OpenGL ES) recusa: o núcleo
+# avisava "Failed to set up HW rendering" na tela e desenhava pelo processador. No ARM vai a opção de OpenGL ES 2 do
+# próprio projeto.
+ifeq ($(BR2_aarch64),y)
+LIBRETRO_SCUMMVM_MAKE_OPTS += FORCE_OPENGLES2=1
+endif
 
 # o .tar.gz do GitHub traz as pastas dos submodulos vazias; o script do ScummVM quebra com pasta vazia que nao e git
 define LIBRETRO_SCUMMVM_LIMPA_SUBMODULOS

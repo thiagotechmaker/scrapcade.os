@@ -1,0 +1,5 @@
+# Calculado localmente: os arquivos do commit 12de368 do raspberrypi/firmware (o git hash-object de cada um
+# confere com o sha que a API do GitHub da para o mesmo caminho)
+sha256  b9c512d0dd89c294a019e648ae9d6c7651177de151e0a72be5ffb157a6cbdcd7  start4.elf
+sha256  c7ef88436750a443456256b3565341032969dfc985e141def01c87db3821beea  fixup4.dat
+sha256  c7283ff51f863d93a275c66e3b4cb08021a5dd4d8c1e7acc47d872fbe52d3d6b  LICENCE.broadcom

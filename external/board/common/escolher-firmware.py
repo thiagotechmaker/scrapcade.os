@@ -3,13 +3,14 @@
 
 Roda no post-build:
   escolher-firmware.py --alvo <TARGET_DIR> --pacote <pasta do linux-firmware> --lista <firmware-lista.txt>
-                       --donos <BUILD_DIR>/packages-file-list.txt [--arch i686] --relatorio <BINARIES_DIR>/firmware.txt
+                       --donos <BUILD_DIR>/packages-file-list.txt [--arch i686|arm64]
+                       --relatorio <BINARIES_DIR>/firmware.txt
 
 Pedidos: as linhas firmware= de cada modulo (.ko) e de modules.builtin.modinfo, mais os padroes + da lista.
 Cada nome entra pelo proprio arquivo, por atalhos do WHENCE (Link:, de arquivo ou de pasta) ou, num <base>-<N>.ucode
 que nao existe, pela versao mais nova abaixo de N (o iwlwifi tenta do N para baixo). Os padroes - (e -32 na de 32
-bits) tiram o nome, e ele nao conta como falta. So vai o que o WHENCE cita, com as licencas citadas na secao de cada
-arquivo. No fim, lib/firmware tem so o escolhido e o que outros pacotes puseram ali.
+bits, -arm no ARM) tiram o nome, e ele nao conta como falta. So vai o que o WHENCE cita, com as licencas citadas na
+secao de cada arquivo. No fim, lib/firmware tem so o escolhido e o que outros pacotes puseram ali.
 Pedido com curinga (* ou ?) vale como padrao. Pedido que falta conta como atendido quando outra versao da mesma peca
 (o mesmo nome com outro -<numero>) foi escolhida, e no iwlwifi quando outro passo do mesmo chip, com o mesmo radio,
 foi escolhido.
@@ -86,17 +87,23 @@ def le_whence(arvore):
 
 
 def le_lista(linhas):
-    """Linhas da firmware-lista.txt -> [(sinal, padrao)], sinal '+', '-' ou '-32'; '#' comeca um comentario."""
+    """Linhas da firmware-lista.txt -> [(sinal, padrao)], sinal '+', '-', '-32' ou '-arm'; '#' comeca um comentario."""
     regras = []
     for n, linha in enumerate(linhas, 1):
         linha = linha.split("#", 1)[0].strip()
         if not linha:
             continue
         partes = linha.split()
-        if len(partes) != 2 or partes[0] not in ("+", "-", "-32"):
-            raise ValueError(f"lista de firmware, linha {n}: esperava '+ padrao', '- padrao' ou '-32 padrao': {linha!r}")
+        if len(partes) != 2 or partes[0] not in ("+", "-", "-32", "-arm"):
+            raise ValueError(f"lista de firmware, linha {n}: esperava '+ padrao', '- padrao', '-32 padrao' ou "
+                             f"'-arm padrao': {linha!r}")
         regras.append((partes[0], partes[1]))
     return regras
+
+
+def tira_em(sinal, arch):
+    """A regra tira o nome nesta arquitetura? '-' em todas, '-32' so na de 32 bits, '-arm' so no ARM."""
+    return sinal == "-" or (sinal == "-32" and arch == "i686") or (sinal == "-arm" and arch == "arm64")
 
 
 @functools.lru_cache(maxsize=None)
@@ -220,7 +227,7 @@ def escolher(pedidos, arvore, lista, arch):
     arvore = Path(arvore)
     wh = le_whence(arvore)
     regras = le_lista(lista)
-    tira = [p for s, p in regras if s == "-" or (s == "-32" and arch == "i686")]
+    tira = [p for s, p in regras if tira_em(s, arch)]
     mais = [p for s, p in regras if s == "+"]
 
     def tirado(nome):
@@ -414,7 +421,7 @@ def main(argv=None):
     p.add_argument("--pacote", required=True, help="pasta do linux-firmware extraido")
     p.add_argument("--lista", required=True, help="firmware-lista.txt")
     p.add_argument("--donos", required=True, help="packages-file-list.txt")
-    p.add_argument("--arch", choices=("x86_64", "i686"), default="x86_64")
+    p.add_argument("--arch", choices=("x86_64", "i686", "arm64"), default="x86_64")
     p.add_argument("--relatorio", required=True, help="onde escrever o firmware.txt")
     a = p.parse_args(argv)
     arvore, alvo = Path(a.pacote), Path(a.alvo)

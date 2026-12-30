@@ -1,5 +1,5 @@
 # Firmwares fora do que os drivers declaram (modinfo). Um padrao de shell por linha: * e ? ficam numa pasta, ** atravessa.
-#   + inclui    - tira (ganha de tudo)    -32 tira so na de 32 bits
+#   + inclui    - tira (ganha de tudo)    -32 tira so na de 32 bits    -arm tira so no ARM
 # Wi-Fi e Bluetooth que não declaram tudo no modinfo (decisão 4)
 + ath10k/QCA6174/**
 + ath10k/QCA9377/**
