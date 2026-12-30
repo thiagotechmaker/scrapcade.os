@@ -6,7 +6,8 @@
 # saida do tos-video e se o X tem o modulo glamor) e a do som (os cartoes e os codecs do ALSA, a decisao do S12som e as
 # saidas do PipeWire), e a dos discos (cada um de /sys/block, menos loop, ram e zram). A primeira linha diz o aparelho
 # (o que a placa mae conta em /sys/class/dmi/id), e o diagnostico de outro PC (outra primeira linha ou outro
-# processador) vira o diagnostico-anterior.txt antes de o novo ser gravado.
+# processador) vira o diagnostico-anterior.txt antes de o novo ser gravado; um vazio ou cortado (a energia caiu
+# durante a gravacao) nao apaga o anterior.
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
 # do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal, as vezes antes de o subshell da espera
 # comecar (o PC ocupado no boot: um caso atrasa o comeco dele). Aqui um terminal falso faz o papel do tty1,
@@ -256,7 +257,10 @@ with tempfile.TemporaryDirectory() as d:
 caso("sem /sys/class/dmi/id: aparelho desconhecido",
      texto.startswith("== aparelho: desconhecido\n== ScrapCade") and "== avisos do kernel" in texto,
      f"(comeco: {texto[:120]!r})")
-OUTRO = "== aparelho: Outro PC\n== ScrapCade 0.25.1-beta  Mon Dec 28 10:00:00 -03 2026\n== processador:  Outro\n"
+# um diagnostico inteiro acaba na secao dos avisos do kernel; so um inteiro vira o anterior
+FIM = "== avisos do kernel\n[    0.500000] nada de mais\n"
+OUTRO = ("== aparelho: Outro PC\n== ScrapCade 0.25.1-beta  Mon Dec 28 10:00:00 -03 2026\n== processador:  Outro\n"
+         + FIM)
 with tempfile.TemporaryDirectory() as d:
     texto = roda(d, REDE, dmi=DMI, antes=OUTRO)
     ant = le_anterior(d)
@@ -279,11 +283,20 @@ caso("o mesmo PC regrava e nao mexe no anterior",
      ant == "velho\n" and texto != primeiro and texto.startswith(APARELHO) and "== avisos do kernel" in texto,
      f"(anterior: {ant!r}; comeco: {texto[:120]!r})")
 PC_A = "== aparelho: PC A\n== ScrapCade 0.24.3-beta  Mon Dec 21 10:00:00 -03 2026\n"
-PC_B = "== aparelho: PC B\n== ScrapCade 0.25.0-beta  Thu Dec 24 10:00:00 -03 2026\n"
+PC_B = "== aparelho: PC B\n== ScrapCade 0.25.0-beta  Thu Dec 24 10:00:00 -03 2026\n" + FIM
 with tempfile.TemporaryDirectory() as d:
     texto = roda(d, REDE, dmi=DMI, antes=PC_B, anterior=PC_A)
     ant = le_anterior(d)
 caso("terceiro PC: o anterior passa a ser o do ultimo PC diferente", ant == PC_B, f"(anterior: {ant!r})")
+# a energia caiu enquanto o diagnostico era gravado: na partida seguinte ele esta vazio, cortado ou com zeros no lugar
+# do texto (o FAT gravou o tamanho e nao os dados), e o do outro PC tem de continuar no anterior
+CORTADO = "\n".join(linhas[:2]) + "\n"
+for nome, antes in (("vazio", ""), ("cortado do mesmo PC", CORTADO), ("com zeros no lugar do texto", "\0" * 4096)):
+    with tempfile.TemporaryDirectory() as d:
+        texto = roda(d, REDE, dmi=DMI, antes=antes, anterior=OUTRO)
+        ant = le_anterior(d)
+    caso(f"diagnostico {nome} nao apaga o anterior", ant == OUTRO and texto.startswith(APARELHO),
+         f"(anterior: {ant!r}; comeco: {texto[:80]!r})")
 
 print("diagnostico: conferido" if falhas == 0 else f"diagnostico: {falhas} falha(s)")
 sys.exit(1 if falhas else 0)
