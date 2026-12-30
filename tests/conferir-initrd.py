@@ -6,8 +6,11 @@
   total; soma zero) e nenhuma assinatura de um modelo de --fora, nem na tabela estendida;
 - AuthenticAMD.bin: conteineres do AMD (DMA\\0, tabela de equivalencia e correcoes), um atras do outro;
 - depois dos zeros de alinhamento, o cpio com gzip, com o init e o atualizacao.sh;
-- com --alvo, as licencas do microcodigo no sistema.
-Uso: conferir-initrd.py <initrd.gz> --fora <microcodigo-fora.txt> [--alvo <target>]"""
+- com --alvo, as licencas do microcodigo no sistema;
+- com --arch i686 (a versao de 32 bits), so o microcodigo ate 2015: Intel da familia 0f e da 06 abaixo do modelo 4e
+  (tambem na tabela estendida), AMD ate a familia 16h; com --arch x86_64 (o padrao), tem de ter o de 2015 em diante
+  (algum Intel da familia 06 a partir do modelo 4e e alguma familia AMD a partir da 17h).
+Uso: conferir-initrd.py <initrd.gz> --fora <microcodigo-fora.txt> [--alvo <target>] [--arch {x86_64,i686}]"""
 import argparse
 import re
 import struct
@@ -78,27 +81,48 @@ def intel(blob):
     return modelos, problemas
 
 
+def familia_amd(sig):
+    """A familia de uma assinatura do CPUID da AMD: a base, mais a estendida quando a base e 0xf."""
+    fam = (sig >> 8) & 0xF
+    return fam + ((sig >> 20) & 0xFF) if fam == 0xF else fam
+
+
 def amd(blob):
-    """Problemas do AuthenticAMD.bin: vazio, conteiner sem DMA\\0 ou sem tabela de equivalencia, secao desconhecida,
-    cortado."""
+    """As familias das tabelas de equivalencia do AuthenticAMD.bin, e os problemas achados: vazio, conteiner sem DMA\\0
+    ou sem tabela de equivalencia, secao desconhecida, cortado."""
+    familias = set()
     if not blob:
-        return ["AuthenticAMD.bin vazio"]
+        return familias, ["AuthenticAMD.bin vazio"]
     p = 0
     while p < len(blob):
         if blob[p:p + 4] != b"DMA\0":
-            return [f"AuthenticAMD.bin: sem DMA\\0 no comeco do conteiner do byte {p}"]
+            return familias, [f"AuthenticAMD.bin: sem DMA\\0 no comeco do conteiner do byte {p}"]
         if p + 12 > len(blob):
-            return ["AuthenticAMD.bin cortado"]
+            return familias, ["AuthenticAMD.bin cortado"]
         tipo, tam = struct.unpack_from("<II", blob, p + 4)
         if tipo != 0 or not tam:
-            return [f"AuthenticAMD.bin: conteiner sem a tabela de equivalencia no byte {p}"]
+            return familias, [f"AuthenticAMD.bin: conteiner sem a tabela de equivalencia no byte {p}"]
+        if p + 12 + tam > len(blob):
+            return familias, ["AuthenticAMD.bin cortado"]
+        # a tabela: entradas de 16 bytes (<IIIHH), a primeira e a assinatura do CPUID; acaba na entrada zero
+        for e in range(p + 12, p + 12 + tam - 15, 16):
+            sig = struct.unpack_from("<I", blob, e)[0]
+            if not sig:
+                break
+            familias.add(familia_amd(sig))
         p += 12 + tam
         while p + 8 <= len(blob) and blob[p:p + 4] != b"DMA\0":
             tipo, tam = struct.unpack_from("<II", blob, p)
             if tipo != 1:
-                return [f"AuthenticAMD.bin: secao desconhecida no byte {p}"]
+                return familias, [f"AuthenticAMD.bin: secao desconhecida no byte {p}"]
             p += 8 + tam
-    return [] if p == len(blob) else ["AuthenticAMD.bin cortado"]
+    return familias, ([] if p == len(blob) else ["AuthenticAMD.bin cortado"])
+
+
+def intel_ate_2015(m):
+    """Se o modelo Intel ('06-4d') vai na versao de 32 bits: a familia 0f e a 06 abaixo do modelo 4e (o Skylake, de
+    2015, e o primeiro que fica de fora)."""
+    return m.startswith("0f-") or (m.startswith("06-") and int(m[3:], 16) < 0x4E)
 
 
 def le_fora(caminho):
@@ -113,7 +137,7 @@ def le_fora(caminho):
     return fora
 
 
-def problemas(initrd, fora, alvo=None):
+def problemas(initrd, fora, alvo=None, arch="x86_64"):
     """Os problemas do initrd e quantos modelos Intel o microcodigo tem."""
     dados = Path(initrd).read_bytes()
     achados, n, uc, fim = [], 0, {}, 0
@@ -134,8 +158,19 @@ def problemas(initrd, fora, alvo=None):
             achados.append("GenuineIntel.bin sem nenhuma correcao")
         achados += [f"modelo de servidor no microcodigo: {m} ({', '.join(sorted(modelos[m]))})"
                     for m in sorted(set(modelos) & fora)]
+        if arch == "i686":
+            achados += [f"microcodigo novo demais para a versao de 32 bits: {m} ({', '.join(sorted(modelos[m]))})"
+                        for m in sorted(modelos) if not intel_ate_2015(m)]
+        elif modelos and not p and not any(m.startswith("06-") and not intel_ate_2015(m) for m in modelos):
+            achados.append("falta o microcodigo Intel de 2015 em diante")
     if AMD in uc:
-        achados += amd(uc[AMD][1])
+        familias, p = amd(uc[AMD][1])
+        achados += p
+        if arch == "i686":
+            achados += [f"microcodigo AMD novo demais para a versao de 32 bits: familia {f:02x}h"
+                        for f in sorted(familias) if f >= 0x17]
+        elif not p and not any(f >= 0x17 for f in familias):
+            achados.append("falta o microcodigo AMD de 2017 em diante")
     while fim < len(dados) and dados[fim] == 0:
         fim += 1
     if dados[fim:fim + 2] != b"\x1f\x8b":
@@ -162,14 +197,17 @@ def main():
     ap.add_argument("initrd")
     ap.add_argument("--fora", required=True, help="microcodigo-fora.txt: os modelos que nao vao")
     ap.add_argument("--alvo", help="a pasta target, para conferir as licencas do microcodigo")
+    ap.add_argument("--arch", choices=("x86_64", "i686"), default="x86_64",
+                    help="i686: so o microcodigo ate 2015; x86_64 (o padrao): tem de ter o de 2015 em diante")
     a = ap.parse_args()
-    achados, n = problemas(a.initrd, le_fora(a.fora), a.alvo)
+    achados, n = problemas(a.initrd, le_fora(a.fora), a.alvo, a.arch)
     if achados:
         for x in achados[:40]:
             print(x)
         print(f"initrd: {len(achados)} problema(s)")
         return 1
-    print(f"initrd: microcodigo intel ({n} modelos) e amd, sem servidor; init e atualizacao.sh presentes")
+    ate = " ate 2015" if a.arch == "i686" else ""
+    print(f"initrd: microcodigo intel ({n} modelos) e amd{ate}, sem servidor; init e atualizacao.sh presentes")
     return 0
 
 

@@ -104,8 +104,8 @@ tee -a $R < teste/cobertura-32.txt
 # firmwares: so o que o WHENCE cita, com as licencas, e nada da lista de fora (nem das linhas -32)
 /usr/bin/python3 "$TOS/tests/conferir-firmware.py" "$TOS/output/i686" --arch i686 > teste/firmware-32.txt 2>&1 || falhas=$((falhas+1))
 tee -a $R < teste/firmware-32.txt
-# microcodigo na frente do initrd, sem os modelos de servidor, e as licencas dele no sistema
-/usr/bin/python3 "$TOS/tests/conferir-initrd.py" "$TOS/output/i686/images/atualizacao/initrd-32.gz" \
+# microcodigo na frente do initrd, sem os modelos de servidor e so ate 2015 (--arch i686), e as licencas dele no sistema
+/usr/bin/python3 "$TOS/tests/conferir-initrd.py" "$TOS/output/i686/images/atualizacao/initrd-32.gz" --arch i686 \
   --fora "$TOS/external/board/x86_64/microcodigo-fora.txt" --alvo "$TOS/output/i686/target" > teste/initrd-32.txt 2>&1 || falhas=$((falhas+1))
 tee -a $R < teste/initrd-32.txt
 # o hid2hci e a regra da Dell, o nucleo compilado como scrapcade@scrapcade e a marca dele no sistema
