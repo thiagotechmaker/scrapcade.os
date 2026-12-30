@@ -4,7 +4,9 @@
 # versoes que o driver so tenta: a pasta tem um da mesma familia), a do
 # microcodigo (as linhas "microcode:" do comeco do boot, que o tail dos avisos do kernel cortaria), a do video 3D (a
 # saida do tos-video e se o X tem o modulo glamor) e a do som (os cartoes e os codecs do ALSA, a decisao do S12som e as
-# saidas do PipeWire), e a dos discos (cada um de /sys/block, menos loop, ram e zram).
+# saidas do PipeWire), e a dos discos (cada um de /sys/block, menos loop, ram e zram). A primeira linha diz o aparelho
+# (o que a placa mae conta em /sys/class/dmi/id), e o diagnostico de outro PC (outra primeira linha ou outro
+# processador) vira o diagnostico-anterior.txt antes de o novo ser gravado.
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
 # do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal, as vezes antes de o subshell da espera
 # comecar (o PC ocupado no boot: um caso atrasa o comeco dele). Aqui um terminal falso faz o papel do tty1,
@@ -55,13 +57,16 @@ DISCOS = ("mmcblk0 0.1 removivel=0 SD64G\nnvme0n1 512.1 removivel=0 Samsung SSD 
           "sda 64.4 removivel=1 Ultra\nvda 3.2 removivel=0")
 
 
-def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware=()):
+def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware=(), dmi=None, antes=None,
+         anterior=None):
     """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado, um tos-video
     falso que imprime VIDEO e um wpctl falso; com glamor=True, o modulo glamor do X existe; com som=True, o ALSA tem
     CARTOES e CODECS, o S12som decidiu e o wpctl mostra WPCTL (so com o PipeWire do sistema, em /run/pipewire); com
     atraso=True, o subshell da espera so comeca meio segundo depois de nascer, quando quem o chamou ja saiu (o PC
     ocupado no boot); com discos=True, o /sys/block (sempre falso) tem os BLOCOS; firmware: os caminhos, relativos,
-    que o /lib/firmware (sempre falso) tem, vazios. Devolve o diagnostico escrito."""
+    que o /lib/firmware (sempre falso) tem, vazios; dmi: os campos do /sys/class/dmi/id (sempre falso; None: sem a
+    pasta); antes e anterior: o que o diagnostico.txt e o diagnostico-anterior.txt ja tem (None: nao existem). Devolve
+    o diagnostico escrito (com antes, so quando ele mudou)."""
     diag = os.path.join(d, "diagnostico.txt")
     falso = os.path.join(d, "bin")
     modulo = os.path.join(d, "libglamoregl.so")
@@ -80,6 +85,8 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware
     script = script.replace("/sys/block", blocos)   # sem a conferencia acima: e a secao nova (sem ela, o caso dos discos falha)
     pasta_fw = os.path.join(d, "firmware")
     script = script.replace("/lib/firmware", pasta_fw)   # sem conferencia: o S98 de antes nao lia a pasta (o caso falha)
+    pasta_dmi = os.path.join(d, "dmi")
+    script = script.replace("/sys/class/dmi/id", pasta_dmi)   # sem conferencia, pelo mesmo motivo
     if atraso:
         if script.count("\n(\n") != 1:
             print("FALHA: o S98diagnostico nao abre mais a espera com '(' numa linha so: ajuste o teste")
@@ -90,6 +97,17 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware
         f.write(script)
     os.mkdir(falso)
     os.mkdir(pasta_fw)
+    if dmi is not None:
+        os.mkdir(pasta_dmi)
+        for campo, valor in dmi.items():
+            with open(os.path.join(pasta_dmi, campo), "w") as f:
+                f.write(valor + "\n")
+    if antes is not None:
+        with open(diag, "w") as f:
+            f.write(antes)
+    if anterior is not None:
+        with open(os.path.join(d, "diagnostico-anterior.txt"), "w") as f:
+            f.write(anterior)
     for nome in firmware:
         os.makedirs(os.path.dirname(os.path.join(pasta_fw, nome)), exist_ok=True)
         open(os.path.join(pasta_fw, nome), "w").close()
@@ -141,7 +159,7 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware
         if os.path.exists(diag):
             with open(diag, encoding="utf-8", errors="replace") as f:
                 texto = f.read()
-            if "== avisos do kernel" in texto:   # o ultimo bloco: o diagnostico saiu inteiro
+            if "== avisos do kernel" in texto and texto != antes:   # o ultimo bloco: o diagnostico saiu inteiro
                 break
         time.sleep(0.1)
     os.close(mestre)
@@ -215,6 +233,57 @@ with tempfile.TemporaryDirectory() as d:
     texto = roda(d, REDE, atraso=True)
 caso("a espera que so comeca depois que quem a chamou saiu nao morre com o SIGHUP",
      "== nucleo:" in texto and "== avisos do kernel" in texto, f"(arquivo: {texto[:120]!r})")
+
+
+
+def le_anterior(d):
+    try:
+        with open(os.path.join(d, "diagnostico-anterior.txt")) as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+DMI = {"sys_vendor": "Fabricante X ", "product_name": "Modelo Y", "board_vendor": "Placas Z", "board_name": "P-1"}
+APARELHO = "== aparelho: Fabricante X Modelo Y (placa: Placas Z P-1)"
+with tempfile.TemporaryDirectory() as d:
+    primeiro = roda(d, REDE, dmi=DMI)
+linhas = primeiro.splitlines()
+caso("a primeira linha diz o aparelho",
+     linhas[:1] == [APARELHO] and len(linhas) > 1 and linhas[1].startswith("== ScrapCade"), f"(comeco: {linhas[:2]!r})")
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE)
+caso("sem /sys/class/dmi/id: aparelho desconhecido",
+     texto.startswith("== aparelho: desconhecido\n== ScrapCade") and "== avisos do kernel" in texto,
+     f"(comeco: {texto[:120]!r})")
+OUTRO = "== aparelho: Outro PC\n== ScrapCade 0.25.1-beta  Mon Dec 28 10:00:00 -03 2026\n== processador:  Outro\n"
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, dmi=DMI, antes=OUTRO)
+    ant = le_anterior(d)
+caso("o diagnostico de outro PC vira o anterior", ant == OUTRO and texto.startswith(APARELHO), f"(anterior: {ant!r})")
+ANTIGO = "== ScrapCade 0.25.0-beta  Wed Dec 23 10:00:00 -03 2026\n" + "\n".join(linhas[2:]) + "\n"
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, dmi=DMI, antes=ANTIGO)
+    ant = le_anterior(d)
+caso("o diagnostico antigo, sem a linha do aparelho, vira o anterior", ant == ANTIGO, f"(anterior: {ant!r})")
+OUTRA_CPU = re.sub(r"^== processador:.*$", "== processador:  Outro processador", primeiro, flags=re.M)
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, dmi=DMI, antes=OUTRA_CPU)
+    ant = le_anterior(d)
+caso("outro processador no mesmo aparelho vira o anterior", OUTRA_CPU != primeiro and ant == OUTRA_CPU,
+     f"(anterior: {ant!r})")
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, dmi=DMI, antes=primeiro, anterior="velho\n")
+    ant = le_anterior(d)
+caso("o mesmo PC regrava e nao mexe no anterior",
+     ant == "velho\n" and texto != primeiro and texto.startswith(APARELHO) and "== avisos do kernel" in texto,
+     f"(anterior: {ant!r}; comeco: {texto[:120]!r})")
+PC_A = "== aparelho: PC A\n== ScrapCade 0.24.3-beta  Mon Dec 21 10:00:00 -03 2026\n"
+PC_B = "== aparelho: PC B\n== ScrapCade 0.25.0-beta  Thu Dec 24 10:00:00 -03 2026\n"
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, dmi=DMI, antes=PC_B, anterior=PC_A)
+    ant = le_anterior(d)
+caso("terceiro PC: o anterior passa a ser o do ultimo PC diferente", ant == PC_B, f"(anterior: {ant!r})")
 
 print("diagnostico: conferido" if falhas == 0 else f"diagnostico: {falhas} falha(s)")
 sys.exit(1 if falhas else 0)
