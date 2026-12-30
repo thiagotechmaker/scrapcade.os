@@ -14,7 +14,7 @@ if [ ! -f "$f" ]; then
   exit
 fi
 # duas passadas no mesmo arquivo: a primeira ve se o bloco existe e se ja tem a chave; a segunda escreve
-awk -v v="$v" '
+p='
   FNR == 1 { bloco = 0 }
   /^[^ \t]/ { bloco = ($0 ~ /^Video:[ \t]*$/) }
   NR == FNR { if (bloco) { video = 1; if ($0 ~ /^  Renderer:/) tem = 1 }; next }
@@ -22,5 +22,8 @@ awk -v v="$v" '
   { print }
   bloco && !tem && /^Video:[ \t]*$/ { print "  Renderer: " v }
   END { if (!video) { print "Video:"; print "  Renderer: " v } }
-' "$f" "$f" > "$f.novo" || { rm -f "$f.novo"; exit 1; }
+'
+awk -v v="$v" "$p" "$f" "$f" > "$f.novo" || { rm -f "$f.novo"; exit 1; }
+# o awk do BusyBox nao acusa erro de escrita (SCRAP-DADOS cheia): o .novo so vale igual a mais uma passada
+awk -v v="$v" "$p" "$f" "$f" | cmp -s - "$f.novo" || { rm -f "$f.novo"; exit 1; }
 if cmp -s "$f" "$f.novo"; then rm -f "$f.novo"; else mv "$f.novo" "$f"; fi
