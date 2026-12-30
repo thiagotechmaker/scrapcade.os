@@ -19,6 +19,16 @@ LINUX_POST_CONFIGURE_HOOKS += TOS_CONFERIR_NUCLEO
 # aparece no /proc/version e na primeira linha das mensagens do núcleo (dmesg).
 LINUX_MAKE_ENV += KBUILD_BUILD_USER=scrapcade KBUILD_BUILD_HOST=scrapcade
 
+# ScrapCade: a marca do núcleo (o UTS_VERSION, o que o uname -v mostra) numa linha em lib/modules/<versão>/tos-nucleo.
+# Quem lê: o confere_par do initrd (board/x86_64/initramfs/atualizacao.sh) e o S02nucleo, que só aceitam o par núcleo
+# e sistema com a mesma marca, e o tests/conferir-imagem.py, que a compara com o texto da versão no bzImage.
+define TOS_MARCA_NUCLEO
+	sed -n 's/.*UTS_VERSION "\(.*\)"$$/\1/p' $(LINUX_DIR)/include/generated/utsversion.h \
+		> $(TARGET_DIR)/lib/modules/$(LINUX_VERSION_PROBED)/tos-nucleo
+	test -s $(TARGET_DIR)/lib/modules/$(LINUX_VERSION_PROBED)/tos-nucleo
+endef
+LINUX_POST_INSTALL_TARGET_HOOKS += TOS_MARCA_NUCLEO
+
 # ScrapCade: firmwares de PC que o linux-firmware publicou depois da versão do Buildroot (20251011), avulsos de uma
 # etiqueta do repositório oficial, pelo espelho do GitLab (o git.kernel.org recusa download automático). O sha256 de
 # cada um fica em board/x86_64/patches/linux-firmware/linux-firmware.hash, e o trecho do WHENCE deles, com as
