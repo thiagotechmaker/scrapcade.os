@@ -28,6 +28,9 @@ jobs:
 
       - name: Testes sem maquina virtual
         run: |
+          # o BusyBox: o teste-rpcs3.sh roda o script do PS3 com o awk e o cmp dele, como o sistema
+          sudo apt-get update -q
+          sudo apt-get install -y -q busybox
           sh tests/teste-disco-saves.sh
           sh tests/teste-tela.sh
           python3 tests/teste-cobertura.py
