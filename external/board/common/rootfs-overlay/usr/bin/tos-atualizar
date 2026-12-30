@@ -3,28 +3,36 @@
 #   tos-atualizar verificar  -> "atual|nova|MB" com as versoes SemVer (nova vazia = ja esta em dia; "erro" = sem internet)
 #   tos-atualizar instalar   -> baixa, confere o SHA-256 e troca; a versao de agora vira a "anterior"
 #   tos-atualizar confirmar  -> a versao nova ligou bem (o ScrapCade chama): nao volta mais sozinha
+#   tos-atualizar reiniciar  -> reinicia (o menu chama no cartao do ARM, onde ha a tentativa unica)
 # Progresso em /tmp/tos-atualizar.txt ("porcentagem mensagem"), mostrado no painel Sistema.
+# No cartao do ARM (tos.pasta= no cmdline) o jeito e outro: veja o bloco do cartao, mais abaixo.
+# Todo caminho comeca com $TOS_RAIZ, vazio no sistema de verdade (tests/teste-atualizar-arm.sh usa uma raiz falsa).
+R=${TOS_RAIZ:-}
 REPO=thiagotechmaker/scrapcade.os
 API=https://api.github.com/repos/$REPO/releases/latest
-P=/tmp/tos-atualizar.txt
-D=/boot/boot
+P=$R/tmp/tos-atualizar.txt
+J=$R/tmp/tos-release.json
+CARTAO=""; PASTA=""
+for a in $(cat "$R/proc/cmdline" 2>/dev/null); do case "$a" in tos.pasta=*) CARTAO=1; PASTA=${a#tos.pasta=} ;; esac; done
+D=$R/boot/boot
+[ -n "$CARTAO" ] && D=$R/boot
 [ -f $D/tos-servidor-teste ] && API=$(cat $D/tos-servidor-teste)   # so para testes (servidor falso)
 p() { echo "$1 $2" > $P; }
-atual() { sed -n 's/^BUILD_ID=//p' /etc/os-release; }   # numero da compilacao (ano mes dia hora minuto)
-rotulo() { v=$(sed -n 's/^VERSION="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release); echo "${v:-$(atual)}"; }
+atual() { sed -n 's/^BUILD_ID=//p' $R/etc/os-release; }   # numero da compilacao (ano mes dia hora minuto)
+rotulo() { v=$(sed -n 's/^VERSION="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' $R/etc/os-release); echo "${v:-$(atual)}"; }
 # PC de 32 bits: a versao publicada traz os arquivos com -32 no nome (tos-32.squashfs, bzImage-32, initrd-32.gz)
 case "$(uname -m)" in i?86) X=-32 ;; *) X= ;; esac
 SQ=tos$X.squashfs; BZ=bzImage$X; IR=initrd$X.gz; SUMS=SHA256SUMS$X
 
 info() {   # baixa a descricao da ultima versao publicada (404 = nenhuma versao publicada ainda: conta como em dia)
-  c=$(curl -sSL -m 20 -H "Accept: application/vnd.github+json" "$API" -o /tmp/tos-release.json -w '%{http_code}' 2>/dev/null)
-  [ "$c" = 404 ] && : > /tmp/tos-release.json
+  c=$(curl -sSL -m 20 -H "Accept: application/vnd.github+json" "$API" -o $J -w '%{http_code}' 2>/dev/null)
+  [ "$c" = 404 ] && : > $J
   [ "$c" = 200 ] || [ "$c" = 404 ]
 }
 asset() {   # endereco de download de um arquivo da versao
-  grep -o "\"browser_download_url\": *\"[^\"]*/$1\"" /tmp/tos-release.json | sed 's/.*"\(http[^"]*\)"/\1/'
+  grep -o "\"browser_download_url\": *\"[^\"]*/$1\"" $J | sed 's/.*"\(http[^"]*\)"/\1/'
 }
-tag() { sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' /tmp/tos-release.json | head -1; }
+tag() { sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' $J | head -1; }
 nova() {   # numero da compilacao da versao publicada: o arquivo BUILD_ID da versao (tags antigas: o proprio "v<BUILD_ID>")
   t=$(tag)
   case "$t" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) echo "$t"; return ;; esac
@@ -32,26 +40,204 @@ nova() {   # numero da compilacao da versao publicada: o arquivo BUILD_ID da ver
   [ -n "$u" ] && curl -fsSL -m 20 "$u" 2>/dev/null | tr -dc 0-9 | head -c 12
 }
 
+# ------------------------------------------------------------------ cartao do ARM (tos.pasta= no cmdline)
+# Cada versao fica inteira numa pasta da FAT do cartao (a/ e b/), e o firmware do Pi liga a do os_prefix do config.txt.
+# A pasta em uso nunca e mexida: a versao nova vai para a outra, e o tryboot.txt (a copia do config.txt dela) so
+# aparece com ela completa. O reiniciar pede ao Pi a tentativa unica (ele le o tryboot.txt uma vez so, e o initrd liga
+# o vigia de hardware); ao chegar ao menu, o confirmar grava o tryboot.txt por cima do config.txt. Se a nova nao
+# chegar ao menu, o vigia reinicia o Pi, que volta para a pasta de sempre, e o confirmar seguinte marca a nova com
+# tos-falhou: ela nao e baixada nem experimentada de novo sozinha ("instalar de-novo" e o "tentar de novo" do painel).
+#   verificar -> "atual|nova|MB|anterior": anterior = a versao completa da outra pasta (vazio se nao ha, ou se falhou);
+#                nova pode ser "falhou:<versao>" (a publicada nao ligou neste aparelho)
+#   voltar    -> a versao da outra pasta na proxima partida, pelo mesmo caminho: "pronta" ou "erro"
+if [ -n "$CARTAO" ]; then
+  B=$R/boot
+  case "$PASTA" in a) OUTRA=b ;; b) OUTRA=a ;; *) OUTRA="" ;; esac
+  FAM=$(cat "$B/$PASTA/tos-familia" 2>/dev/null)   # a familia da placa (rpi): qual partida baixar
+  case "$FAM" in ''|*[!a-z0-9-]*) OUTRA="" ;; esac
+  SQ=tos-arm64.squashfs; PART=partida-arm64-$FAM.tar.gz; SUMS=SHA256SUMS-arm64
+  N=$B/$OUTRA
+  NAO_CONFERE="ERRO: os arquivos baixados não conferem; nada foi trocado"
+  numero() { local n; n=$(cat "$1" 2>/dev/null); case "$n" in ''|*[!0-9]*) echo 0 ;; *) echo "$n" ;; esac; }
+  pasta_do() { sed -n 's|^os_prefix=\([ab]\)/[[:space:]]*$|\1|p' "$1" 2>/dev/null | head -1; }   # a pasta que ele liga
+  completa() { [ -f "$B/$1/tos-completa" ]; }   # gravada ate o fim: "<BUILD_ID> v<versao>"
+  build_de() { cut -d' ' -f1 "$B/$1/tos-completa" 2>/dev/null; }
+  rotulo_de() { local e; e=$(cut -d' ' -f2 "$B/$1/tos-completa" 2>/dev/null); echo "${e#v}"; }
+  anterior() { [ -n "$OUTRA" ] && completa "$OUTRA" && [ ! -f "$N/tos-falhou" ] && rotulo_de "$OUTRA"; return 0; }
+  ja_falhou() { local f; f=$(cat "$N/tos-falhou" 2>/dev/null); [ -n "$f" ] && [ "${f#v}" = "$(tag)" ]; }
+  pronta() { [ "$(pasta_do "$B/tryboot.txt")" = "$OUTRA" ] && completa "$OUTRA" && [ "$(build_de "$OUTRA")" = "$1" ]; }
+  tem_arm() { [ -n "$(asset $SQ)" ] && [ -n "$(asset $PART)" ] && [ -n "$(asset $SUMS)" ]; }
+  tamanho() {   # bytes de um arquivo da versao: o "size" depois do "name" dele (o "uploader" fica no meio)
+    tr ',' '\n' < $J | sed -n "/^[[:space:]]*\"name\": *\"$1\"[[:space:]]*\$/,/\"size\":/s/.*\"size\": *\([0-9]*\).*/\1/p" | head -1
+  }
+  mb() { local a b; a=$(tamanho $SQ); b=$(tamanho $PART); echo $(( (${a:-0} + ${b:-0}) / 1048576 )); }
+  tentativa() {   # a mesma regra do tentativa_unica do initrd (external/board/arm64/initramfs/cartao.sh)
+    local a v=""
+    [ "$(od -An -tx1 "$R/proc/device-tree/chosen/bootloader/tryboot" 2>/dev/null | tr -d ' \n')" = 00000001 ] && return 0
+    for a in $(cat "$R/proc/cmdline" 2>/dev/null); do case "$a" in tos.tentativa=*) v=${a#tos.tentativa=} ;; esac; done
+    [ "$v" = 1 ]
+  }
+  completa_512() {   # o config.txt tem sempre 512 bytes: trocar o conteudo e gravar um setor so
+    local n
+    n=$(wc -c < "$1")
+    [ "$n" -le 511 ] || return 1
+    { head -c $((511 - n)) /dev/zero | tr '\0' '#'; echo; } >> "$1"
+  }
+  falha() { [ -n "$OUTRA" ] && rm -rf "$N"; rm -f "$B/tryboot.txt.novo"; sync; mount -o remount,ro "$R/boot"; p 0 "$1"; exit 1; }
+  case "$1" in
+    verificar)
+      [ -n "$OUTRA" ] || { echo "$(rotulo)|erro|0|"; exit 0; }
+      [ -d "$R/tmp/tos-atualizar.trava" ] && { echo "$(rotulo)|baixando|0|"; exit 0; }   # baixando em segundo plano
+      info || { echo "$(rotulo)|erro|0|$(anterior)"; exit 0; }
+      tem_arm || { echo "$(rotulo)||0|$(anterior)"; exit 0; }   # versao publicada sem os arquivos do ARM: em dia
+      ja_falhou && { echo "$(rotulo)|falhou:$(tag)|$(mb)|"; exit 0; }
+      n=$(nova)
+      [ -n "$n" ] && pronta "$n" && { echo "$(rotulo)|pronta|0|"; exit 0; }   # ja baixada: falta reiniciar
+      if [ -n "$n" ] && [ "$n" -gt "$(atual)" ] 2>/dev/null; then echo "$(rotulo)|$(tag)|$(mb)|$(anterior)"
+      else echo "$(rotulo)||0|$(anterior)"; fi
+      ;;
+    instalar)   # instalar [de-novo]: de-novo baixa tambem a versao que ja nao ligou neste aparelho
+      [ -n "$OUTRA" ] || { p 0 "ERRO: não achei a pasta do sistema no cartão"; exit 1; }
+      mkdir "$R/tmp/tos-atualizar.trava" 2>/dev/null || { p 0 "ERRO: a versão nova já está sendo baixada"; exit 1; }
+      trap 'rmdir "$R/tmp/tos-atualizar.trava" 2>/dev/null' EXIT
+      grep -q " /boot vfat" "$R/proc/mounts" || { p 0 "ERRO: não achei a pasta do sistema no cartão"; exit 1; }
+      p 2 "Procurando a versão nova"
+      info || { p 0 "ERRO: sem internet"; exit 1; }
+      tem_arm || { p 0 "ERRO: já está na versão mais nova"; exit 1; }
+      [ "$2" != de-novo ] && ja_falhou && { p 0 "ERRO: a versão v$(tag) não ligou neste aparelho"; exit 1; }
+      n=$(nova)
+      [ -n "$n" ] && [ "$n" -gt "$(atual)" ] 2>/dev/null || { p 0 "ERRO: já está na versão mais nova"; exit 1; }
+      pronta "$n" && { p 100 "Pronto! A versão nova já foi baixada: reinicie para usar."; echo pronta; exit 0; }
+      mount -o remount,rw "$R/boot" || { p 0 "ERRO: não consegui gravar no cartão"; exit 1; }
+      # o firmware nunca experimenta uma pasta pela metade: o tryboot.txt sai (e fica gravado) antes de a outra mudar
+      rm -f "$B/tryboot.txt" "$B/tryboot.txt.novo"
+      sync
+      rm -rf "$N"; mkdir -p "$N" || falha "ERRO: não consegui gravar no cartão"
+      i=0
+      for f in $SQ $PART $SUMS; do
+        i=$((i + 1))
+        p $((i * 25)) "Baixando $f"
+        u=$(asset $f)
+        [ -n "$u" ] && curl -fsSL -m 3600 "$u" -o "$N/$f" || falha "ERRO: download de $f falhou"
+      done
+      p 80 "Conferindo os arquivos (SHA-256)"
+      l=$(grep -E " \*?($SQ|$PART)\$" "$N/$SUMS")
+      [ "$(echo "$l" | grep -c .)" = 2 ] && ( cd "$N" && echo "$l" | sha256sum -c - > /dev/null 2>&1 ) || falha "$NAO_CONFERE"
+      p 90 "Preparando a versão nova"
+      gzip -dc "$N/$PART" | tar -xo -f - -C "$N" || falha "$NAO_CONFERE"
+      rm -f "$N/$PART" "$N/$SUMS"
+      mv "$N/$SQ" "$N/tos.squashfs" || falha "$NAO_CONFERE"
+      for f in tos.squashfs Image initrd.gz cmdline.txt config.txt; do [ -f "$N/$f" ] || falha "$NAO_CONFERE"; done
+      # cmdline.txt: a letra da pasta e o prazo do vigia (90 s ou 3 vezes o boot medido aqui, o que for maior)
+      prazo=$(( $(numero "$R/tmp/tos-tempo-ligar") * 3 )); [ "$prazo" -ge 90 ] || prazo=90
+      head -n 1 "$N/cmdline.txt" | sed "s/tos\.pasta=PASTA/tos.pasta=$OUTRA/; s/\$/ tos.prazo=$prazo/" > "$N/cmdline.txt.novo" \
+        && mv -f "$N/cmdline.txt.novo" "$N/cmdline.txt" && grep -q -w "tos\.pasta=$OUTRA" "$N/cmdline.txt" || falha "$NAO_CONFERE"
+      # config.txt: a letra no os_prefix, sem o initrd automatico (defeito de firmware do Pi 5) e com 512 bytes
+      grep -v -E '^(auto_initramfs|#[#[:space:]]*$|[[:space:]]*$)' "$N/config.txt" | sed "s|^os_prefix=PASTA/|os_prefix=$OUTRA/|" \
+        > "$N/config.txt.novo" && mv -f "$N/config.txt.novo" "$N/config.txt" && completa_512 "$N/config.txt" \
+        && [ "$(pasta_do "$N/config.txt")" = "$OUTRA" ] || falha "$NAO_CONFERE"
+      sync
+      echo "$n v$(tag)" > "$N/tos-completa"
+      sync
+      # o tryboot.txt aparece de uma vez (o nome novo e trocado no fim): a copia do config.txt da versao nova
+      cp "$N/config.txt" "$B/tryboot.txt.novo" && mv -f "$B/tryboot.txt.novo" "$B/tryboot.txt" \
+        || falha "ERRO: não consegui gravar no cartão"
+      sync
+      mount -o remount,ro "$R/boot"
+      p 100 "Pronto! Reinicie para usar a versão nova."
+      echo pronta
+      ;;
+    voltar)
+      [ -n "$OUTRA" ] && completa "$OUTRA" && [ ! -f "$N/tos-falhou" ] && [ ! -d "$R/tmp/tos-atualizar.trava" ] \
+        && [ "$(pasta_do "$N/config.txt")" = "$OUTRA" ] && [ "$(wc -c < "$N/config.txt")" -eq 512 ] \
+        && mount -o remount,rw "$R/boot" || { echo erro; exit 0; }
+      cp "$N/config.txt" "$B/tryboot.txt.novo" && mv -f "$B/tryboot.txt.novo" "$B/tryboot.txt"
+      r=$?
+      sync
+      mount -o remount,ro "$R/boot"
+      if [ $r = 0 ]; then echo pronta; else echo erro; fi
+      ;;
+    reiniciar)   # com uma versao esperando (tryboot.txt valido), a proxima partida e a tentativa unica dela
+      if [ -f "$B/tryboot.txt" ]; then
+        x=$(pasta_do "$B/tryboot.txt")
+        mount -o remount,rw "$R/boot"
+        if [ "$(wc -c < "$B/tryboot.txt")" -eq 512 ] && [ -n "$x" ] && completa "$x"; then
+          # o tos-tentativa, no fim do desligamento, pede ao Pi a partida pelo tryboot.txt
+          : > "$B/tos-tentou" && sync && : > "$R/run-tos-tentativa"
+        else
+          rm -f "$B/tryboot.txt"
+          sync
+        fi
+        mount -o remount,ro "$R/boot"
+      fi
+      exec "$R/sbin/reboot"
+      ;;
+    confirmar)
+      s=$(cut -d' ' -f1 "$R/proc/uptime" 2>/dev/null); echo "${s%%.*}" > "$R/tmp/tos-tempo-ligar"   # o boot medido
+      if tentativa; then   # a versao experimentada chegou ao menu: passa a ser a de sempre
+        if [ "$(pasta_do "$B/tryboot.txt")" = "$PASTA" ] && [ "$(wc -c < "$B/tryboot.txt")" -eq 512 ] \
+          && mount -o remount,rw "$R/boot"; then
+          # um setor so, no mesmo lugar do arquivo: o config.txt e sempre o antigo ou o novo, nunca a metade
+          dd if="$B/tryboot.txt" of="$B/config.txt" bs=512 count=1 conv=notrunc,fsync 2>/dev/null \
+            && rm -f "$B/tryboot.txt" && rm -f "$B/tos-tentou"
+          sync
+          mount -o remount,ro "$R/boot"
+        fi
+        # o vigia para: primeiro o relogio que derrubaria o pinger, depois o pinger (que desliga o vigia ao sair)
+        if [ -f "$R/run-tos-vigia" ]; then
+          read -r pinger tempo < "$R/run-tos-vigia"
+          [ -n "$tempo" ] && kill "$tempo" 2>/dev/null
+          [ -n "$pinger" ] && kill "$pinger" 2>/dev/null
+          rm -f "$R/run-tos-vigia"
+        fi
+        echo confirmada
+      elif [ -f "$B/tos-tentou" ]; then   # a tentativa nao chegou ao menu: o Pi voltou para a pasta de sempre
+        x=$(pasta_do "$B/tryboot.txt")
+        mount -o remount,rw "$R/boot" || exit 0
+        v=""
+        # a pasta que ligou nunca e marcada (a luz pode ter caido depois de o config.txt passar para ela)
+        if [ -n "$x" ] && [ "$x" != "$PASTA" ] && completa "$x"; then
+          cut -d' ' -f2 "$B/$x/tos-completa" > "$B/$x/tos-falhou"
+          v=1
+        fi
+        rm -f "$B/tryboot.txt"; rm -f "$B/tos-tentou"
+        sync
+        mount -o remount,ro "$R/boot"
+        [ -n "$v" ] && echo voltou
+      fi
+      ;;
+  esac
+  exit 0
+fi
+
+# ARM fora do cartao (sem tos.pasta= no cmdline): nao sabe onde gravar a versao nova, e nao baixa nada
+case "$(uname -m)" in aarch64)
+  case "$1" in
+    verificar) echo "$(rotulo)|erro|0"; exit 0 ;;
+    instalar) p 0 "ERRO: não achei a pasta do sistema no cartão"; exit 1 ;;
+  esac ;;
+esac
+
 case "$1" in
   verificar)
-    [ -d /tmp/tos-atualizar.trava ] && { echo "$(rotulo)|baixando|0"; exit 0; }   # baixando em segundo plano
+    [ -d $R/tmp/tos-atualizar.trava ] && { echo "$(rotulo)|baixando|0"; exit 0; }   # baixando em segundo plano
     info || { echo "$(rotulo)|erro|0"; exit 0; }
     n=$(nova)
     # ja baixada (falta reiniciar): nao baixa de novo
     [ -n "$n" ] && [ -f $D/tos-testando ] && [ "$(cat $D/tos-nova-versao 2>/dev/null)" = "$n" ] && { echo "$(rotulo)|pronta|0"; exit 0; }
-    tam=$(grep -o "\"name\": *\"$SQ\"[^}]*\"size\": *[0-9]*" /tmp/tos-release.json | sed 's/.*"size": *//')
+    tam=$(grep -o "\"name\": *\"$SQ\"[^}]*\"size\": *[0-9]*" $J | sed 's/.*"size": *//')
     if [ -n "$n" ] && [ "$n" -gt "$(atual)" ] 2>/dev/null; then echo "$(rotulo)|$(tag)|$(( ${tam:-0} / 1048576 ))"
     else echo "$(rotulo)||0"; fi
     ;;
   instalar)
     # uma atualizacao por vez (a automatica em segundo plano e a do painel nao podem baixar juntas)
-    mkdir /tmp/tos-atualizar.trava 2>/dev/null || { p 0 "ERRO: a versão nova já está sendo baixada"; exit 1; }
-    trap 'rmdir /tmp/tos-atualizar.trava 2>/dev/null' EXIT
-    grep -q " /boot vfat" /proc/mounts || { p 0 "ERRO: este ScrapCade roda de um .iso ou DVD: grave a imagem nova no pen drive"; exit 1; }
+    mkdir $R/tmp/tos-atualizar.trava 2>/dev/null || { p 0 "ERRO: a versão nova já está sendo baixada"; exit 1; }
+    trap 'rmdir $R/tmp/tos-atualizar.trava 2>/dev/null' EXIT
+    grep -q " /boot vfat" $R/proc/mounts || { p 0 "ERRO: este ScrapCade roda de um .iso ou DVD: grave a imagem nova no pen drive"; exit 1; }
     p 2 "Procurando a versão nova"
     info || { p 0 "ERRO: sem internet"; exit 1; }
     n=$(nova)
-    tam=$(grep -o "\"name\": *\"$SQ\"[^}]*\"size\": *[0-9]*" /tmp/tos-release.json | sed 's/.*"size": *//')
+    tam=$(grep -o "\"name\": *\"$SQ\"[^}]*\"size\": *[0-9]*" $J | sed 's/.*"size": *//')
     [ -n "$n" ] && [ "$n" -gt "$(atual)" ] || { p 0 "ERRO: já está na versão mais nova"; exit 1; }
     [ -f $D/tos-testando ] && [ "$(cat $D/tos-nova-versao 2>/dev/null)" = "$n" ] && { p 100 "Pronto! A versão nova já foi baixada: reinicie para usar."; exit 0; }
     mount -o remount,rw /boot || { p 0 "ERRO: não consegui gravar no pen drive"; exit 1; }
@@ -60,12 +246,12 @@ case "$1" in
     precisa=$(( ${tam:-0} / 1048576 + 40 ))
     livre=$(df -m $D | awk 'NR==2 {print $4}')
     APERTADO=""
-    echo "espaco: sistema $livre MB livres, precisa $precisa MB"; df -m /boot /userdata; grep -E " /boot | /userdata " /proc/mounts
+    echo "espaco: sistema $livre MB livres, precisa $precisa MB"; df -m $R/boot $R/userdata; grep -E " /boot | /userdata " $R/proc/mounts
     T=$D/novo
     if [ "${livre:-0}" -lt "$precisa" ]; then
       # SCRAPCADE de 1 GB (pen drives antigos): baixa na SCRAP-DADOS e a versao de agora fica guardada la
-      dlivre=$(df -m /userdata | awk 'NR==2 {print $4}')
-      grep -q " /userdata tmpfs" /proc/mounts && dlivre=0
+      dlivre=$(df -m $R/userdata | awk 'NR==2 {print $4}')
+      grep -q " /userdata tmpfs" $R/proc/mounts && dlivre=0
       atual_mb=$(du -m $D/tos.squashfs | cut -f1)   # (sem stat: o busybox daqui nao traz)
       # no boot a versao de agora sai da particao e a nova entra no lugar: tem que caber no espaco das duas juntas.
       # Com Xbox e PS3 (v0.22) o sistema pode passar do que cabe na SCRAPCADE de 1 GB dos pen drives antigos.
@@ -77,7 +263,7 @@ case "$1" in
       fi
       [ "${dlivre:-0}" -ge $(( precisa + atual_mb + 40 )) ] || { mount -o remount,ro /boot; p 0 "ERRO: falta espaço (precisa de $(( precisa + atual_mb + 40 )) MB livres na SCRAP-DADOS, tem ${dlivre:-0} MB)"; exit 1; }
       APERTADO=1
-      T=/userdata/.atualizacao
+      T=$R/userdata/.atualizacao
     fi
     rm -rf $T; mkdir -p $T
     i=0
@@ -120,11 +306,13 @@ case "$1" in
     ;;
   confirmar)
     [ -f $D/tos-testando ] || exit 0
-    grep -q "tos.sistema=" /proc/cmdline && exit 0   # ligado pela versao anterior: a nova continua em teste
+    grep -q "tos.sistema=" $R/proc/cmdline && exit 0   # ligado pela versao anterior: a nova continua em teste
     # a nova foi baixada mas o computador ainda nao reiniciou: o initrd so conta as tentativas de ligar a nova
     # (0 = baixada, ainda nao ligou). Quem esta rodando e a velha: nao confirma.
     [ "$(cat $D/tos-testando 2>/dev/null)" = 0 ] && exit 0
     mount -o remount,rw /boot && rm -f $D/tos-testando $D/tos-nova-versao && sync && mount -o remount,ro /boot
     ;;
+  voltar) echo erro ;;   # so no cartao do ARM
+  reiniciar) exec "$R/sbin/reboot" ;;
 esac
 exit 0

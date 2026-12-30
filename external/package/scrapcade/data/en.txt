@@ -287,6 +287,15 @@ A versão nova está sendo baixada em segundo plano.	The new version is download
 Pode continuar jogando: quando terminar, aparece um aviso para reiniciar.	You can keep playing: when it finishes, a notice asks you to restart.
 O ScrapCade já está na versão mais nova.	ScrapCade is already on the newest version.
 Versão nova:	New version:
+Versão anterior:	Previous version:
+versão anterior	previous version
+tentar de novo	try again
+Preparando a versão anterior...	Preparing the previous version...
+Ao reiniciar, o ScrapCade volta para a versão anterior:	When it restarts, ScrapCade goes back to the previous version:
+Não deu para voltar para a versão anterior.	Couldn't go back to the previous version.
+A versão nova não ligou neste aparelho:	The new version didn't boot on this device:
+A versão nova não ligou neste aparelho. O ScrapCade voltou para a	The new version didn't boot on this device. ScrapCade went back to
+Se ficar tudo preto por mais de 5 minutos, tire da tomada e ligue de novo: a versão de antes volta.	If it stays black for over 5 minutes, unplug it and plug it back in: the previous version comes back.
 Os jogos e os saves não são mexidos. A versão de agora fica guardada:	Games and saves are not touched. The current version is kept:
 se a nova não ligar, o ScrapCade volta para ela sozinho.	if the new one doesn't boot, ScrapCade goes back to it by itself.
 ERRO	ERROR

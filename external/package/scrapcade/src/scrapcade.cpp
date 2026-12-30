@@ -2228,8 +2228,10 @@ static void openHelp() {
 static void powerOff(bool restart) {
     toast(restart ? "Reiniciando..." : "Desligando...", 10000);
     sync();
-    // o init do BusyBox fecha os servicos e desmonta os discos antes de desligar
-    if (system(restart ? "/sbin/reboot" : "/sbin/poweroff") != 0) reboot(restart ? RB_AUTOBOOT : RB_POWER_OFF);
+    // o init do BusyBox fecha os servicos e desmonta os discos antes de desligar. No ARM quem reinicia e o tos-atualizar:
+    // com uma versao nova esperando no cartao, a proxima partida e a tentativa unica dela
+    const char *cmd = !restart ? "/sbin/poweroff" : aparelho.arm ? "/usr/bin/tos-atualizar reiniciar" : "/sbin/reboot";
+    if (system(cmd) != 0) reboot(restart ? RB_AUTOBOOT : RB_POWER_OFF);
 }
 
 static void clearCards();
@@ -3065,6 +3067,8 @@ static void copiarSaves() {
 
 static int updStage = 0;   // 0 fechado, 1 procurando, 2 resultado da procura, 3 baixando, 4 terminou
 static std::string updAtual, updNova, updMB, updMsg;
+static std::string updAnterior;   // ARM: a versao guardada na outra pasta do cartao (vazio: nenhuma)
+static bool updVolta = false;     // ARM: a tela e a da volta para a versao anterior (updNova "pronta" ou "erro")
 static int updPct = 0;
 static std::mutex updMu;
 
@@ -3076,6 +3080,7 @@ static std::string versaoBonita(const std::string &b) {   // 0.20.0-beta -> v0.2
 
 static void abrirAtualizar() {
     updStage = 1;
+    updVolta = false;
     std::thread([] {
         std::string r = Rede::run("/usr/bin/tos-atualizar verificar");
         while (!r.empty() && (r.back() == '\n' || r.back() == '\r')) r.pop_back();
@@ -3087,18 +3092,34 @@ static void abrirAtualizar() {
         updAtual = f.size() > 0 ? f[0] : "";
         updNova = f.size() > 1 ? f[1] : "erro";
         updMB = f.size() > 2 ? f[2] : "0";
+        updAnterior = f.size() > 3 ? f[3] : "";
         updStage = 2;
         redraw();
     }).detach();
 }
 
-static void instalarAtualizacao() {
+static void instalarAtualizacao(bool deNovo = false) {   // deNovo (ARM): tambem a versao que ja nao ligou neste aparelho
     remove("/tmp/tos-atualizar.txt");
     updPct = 0;
     updMsg = "Começando";
     updStage = 3;
+    std::thread([deNovo] {
+        std::string c = std::string("/usr/bin/tos-atualizar instalar") + (deNovo ? " de-novo" : "") +
+                        " >> /userdata/system/logs/atualizar.log 2>&1";
+        if (system(c.c_str()) != 0) {}
+    }).detach();
+}
+
+static void voltarAnterior() {   // ARM: a versao guardada na outra pasta do cartao liga na proxima partida
+    updStage = 1;
+    updVolta = true;
     std::thread([] {
-        if (system("/usr/bin/tos-atualizar instalar >> /userdata/system/logs/atualizar.log 2>&1") != 0) {}
+        std::string r = Rede::run("/usr/bin/tos-atualizar voltar");
+        while (!r.empty() && (r.back() == '\n' || r.back() == '\r')) r.pop_back();
+        std::lock_guard<std::mutex> l(updMu);
+        updNova = r == "pronta" ? "pronta" : "erro";
+        updStage = 2;
+        redraw();
     }).detach();
 }
 
@@ -3108,30 +3129,53 @@ static void drawAtualizar() {
     std::vector<std::string> L;
     std::vector<uint32_t> C;
     auto add = [&](const std::string &t, uint32_t cc = 0xFF2B2E33) { L.push_back(t); C.push_back(cc); };
-    std::string atual, nova, mb;
+    std::string atual, nova, mb, ant;
     {
         std::lock_guard<std::mutex> l(updMu);
-        atual = updAtual; nova = updNova; mb = updMB;
+        atual = updAtual; nova = updNova; mb = updMB; ant = updAnterior;
     }
-    const char *H2[] = {"a", "atualizar", "b", "voltar"};
-    const char *H1[] = {"b", "voltar"};
+    const char *H2[] = {"a", "atualizar", "b", "voltar", "y", "versão anterior"};
+    const char *H1[] = {"b", "voltar", "y", "versão anterior"};
     const char *H3[] = {"a", "reiniciar agora", "b", "depois"};
+    const char *HF[] = {"a", "tentar de novo", "b", "voltar"};
     const char *const *H = H1;
     int nh = 2;
+    bool comY = !ant.empty() && !updVolta;   // ARM: da para voltar para a versao guardada na outra pasta do cartao
+    // ARM: o reinicio a seguir e a tentativa unica da outra versao; se ela nao ligar, o vigia devolve a de antes
+    auto preto = [&] {
+        if (aparelho.arm) add("Se ficar tudo preto por mais de 5 minutos, tire da tomada e ligue de novo: a versão de antes volta.", 0xFF5E6269);
+    };
     if (updStage == 1) {
-        add("Procurando a versão mais nova...");
+        add(updVolta ? "Preparando a versão anterior..." : "Procurando a versão mais nova...");
+    } else if (updStage == 2 && updVolta) {
+        add("Versão instalada: " + versaoBonita(atual));
+        if (nova == "pronta") {
+            add("Ao reiniciar, o ScrapCade volta para a versão anterior: " + versaoBonita(ant), 0xFF1E9C4A);
+            preto();
+            H = H3;
+            nh = 4;
+        } else {
+            add("Não deu para voltar para a versão anterior.", 0xFFD0362B);
+        }
     } else if (updStage == 2) {
         add("Versão instalada: " + versaoBonita(atual));
+        if (comY) add("Versão anterior: " + versaoBonita(ant));
         if (nova == "erro") {
             add("Não deu para procurar: confira a internet (Rede e Wi-Fi).", 0xFFD0362B);
         } else if (nova == "pronta") {
             add("A versão nova já foi baixada: reinicie para usar.", 0xFF1E9C4A);
             add("A versão de agora fica guardada: se a nova não ligar, o ScrapCade OS volta para ela sozinho.", 0xFF5E6269);
+            preto();
             H = H3;
             nh = 4;
         } else if (nova == "baixando") {
             add("A versão nova está sendo baixada em segundo plano.", 0xFF1E9C4A);
             add("Pode continuar jogando: quando terminar, aparece um aviso para reiniciar.", 0xFF5E6269);
+        } else if (nova.rfind("falhou:", 0) == 0) {   // ARM: a versao publicada ja nao ligou neste aparelho
+            add("A versão nova não ligou neste aparelho: " + versaoBonita(nova.substr(7)), 0xFFD0362B);
+            add("A versão de agora fica guardada: se a nova não ligar, o ScrapCade OS volta para ela sozinho.", 0xFF5E6269);
+            H = HF;
+            nh = 4;
         } else if (nova.empty()) {
             add("O ScrapCade já está na versão mais nova.", 0xFF1E9C4A);
         } else {
@@ -3142,6 +3186,7 @@ static void drawAtualizar() {
             H = H2;
             nh = 4;
         }
+        if (comY && (H == H1 || H == H2)) nh += 2;   // y: versao anterior
     } else {
         if (updStage == 3) {
             std::ifstream in("/tmp/tos-atualizar.txt");
@@ -3155,7 +3200,7 @@ static void drawAtualizar() {
             erro ? 0xFFD0362B : 0xFF2B2E33);
         add(updMsg + (updStage == 3 ? "  (" + std::to_string(updPct) + "%)" : ""), erro ? 0xFFD0362B : 0xFF1E9C4A);
         nh = updStage == 4 ? 2 : 0;
-        if (updStage == 4 && !erro) { H = H3; nh = 4; }
+        if (updStage == 4 && !erro) { preto(); H = H3; nh = 4; }
     }
     float h = 22 * u + 16 * u + L.size() * lh + 22 * u + (updStage == 3 ? 14 * u : 0);
     float x = (G.W - w) / 2, y = (G.H - h) / 2;
@@ -3762,15 +3807,19 @@ static bool pmInput(int b) {
 
 static bool updInput(int b) {
     if (!updStage) return false;
-    std::string nova;
+    std::string nova, ant;
     {
         std::lock_guard<std::mutex> l(updMu);
         nova = updNova;
+        ant = updAnterior;
     }
+    bool falhou = nova.rfind("falhou:", 0) == 0;   // ARM: a publicada ja nao ligou aqui; o a tenta de novo
     if (updStage == 2 && b == B_A && nova == "pronta") powerOff(true);
-    else if (updStage == 2 && b == B_A && !nova.empty() && nova != "erro" && nova != "baixando") instalarAtualizacao();
+    else if (updStage == 2 && b == B_A && !updVolta && falhou) instalarAtualizacao(true);
+    else if (updStage == 2 && b == B_A && !updVolta && !nova.empty() && nova != "erro" && nova != "baixando") instalarAtualizacao();
+    else if (updStage == 2 && b == B_Y && !updVolta && !ant.empty()) voltarAnterior();
     else if (updStage == 4 && b == B_A && updMsg.rfind("ERRO", 0) != 0) powerOff(true);
-    else if ((updStage == 2 || updStage == 4) && (b == B_B || b == B_A)) { updStage = 0; sysOpen = true; }
+    else if ((updStage == 2 || updStage == 4) && (b == B_B || b == B_A)) { updStage = 0; updVolta = false; sysOpen = true; }
     return true;
 }
 
@@ -5333,9 +5382,20 @@ int main() {
         }
         Uint32 now = SDL_GetTicks();
         static bool confirmado = false;
+        static std::atomic<int> voltou{0};   // ARM: a versao experimentada nao ligou e o Pi voltou para a de antes
         if (!confirmado && now > 15000) {   // a tela abriu: a versao nova serve (abrir um jogo troca o processo)
             confirmado = true;
-            std::thread([] { if (system("/usr/bin/tos-atualizar confirmar") != 0) {} }).detach();
+            std::thread([] {
+                if (Rede::run("/usr/bin/tos-atualizar confirmar").rfind("voltou", 0) == 0) voltou = 1;
+            }).detach();
+        }
+        if (voltou == 1) {
+            voltou = 2;
+            std::string ver = firstLine("/etc/os-release", "VERSION=");
+            ver.erase(std::remove(ver.begin(), ver.end(), '"'), ver.end());
+            if (!ver.empty() && ver[0] == '=') ver.erase(0, 1);
+            toast("A versão nova não ligou neste aparelho. O ScrapCade voltou para a " + versaoBonita(ver) + ".", 15000);
+            redraw();
         }
         static bool hdVisto = false;
         if (!hdVisto) { hdVisto = true; verSePergunta(); }
@@ -5355,7 +5415,9 @@ int main() {
                 std::string r = Rede::run("/usr/bin/tos-atualizar verificar");
                 size_t a = r.find('|'), b = a == std::string::npos ? a : r.find('|', a + 1);
                 std::string n = b == std::string::npos ? "" : r.substr(a + 1, b - a - 1);
-                bool tem = !n.empty() && isdigit((unsigned char)n[0]);   // numero de versao nova (nao "pronta"/"baixando")
+                // numero de versao nova (nao "pronta"/"baixando"); a que ja nao ligou neste aparelho (ARM, "falhou:")
+                // nao e baixada sozinha: so pelo "tentar de novo" do painel
+                bool tem = !n.empty() && isdigit((unsigned char)n[0]) && n.rfind("falhou:", 0) != 0;
                 if (n == "pronta") { novaVersao = 4; return; }               // ja baixada: so lembrar de reiniciar
                 if (tem && sozinho) {   // baixa em segundo plano; a versao de agora fica guardada (A/B)
                     if (system("/usr/bin/tos-atualizar instalar >> /userdata/system/logs/atualizar.log 2>&1") != 0) {}

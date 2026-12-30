@@ -40,6 +40,7 @@ jobs:
           sh tests/teste-cartao.sh
           sh tests/teste-dados-arm.sh
           sh tests/teste-relogio.sh
+          sh tests/teste-atualizar-arm.sh
           python3 tests/teste-gerar-drivers.py
           python3 tests/teste-diagnostico.py
           python3 tests/teste-syncthing.py
