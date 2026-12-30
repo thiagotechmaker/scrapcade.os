@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # Confere que o S98diagnostico escreve o diagnostico inteiro mesmo quando quem o chamou termina antes do fim da espera,
-# a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir), a do
+# a secao dos firmwares que faltaram (as linhas "Direct firmware load for ... failed" do nucleo, sem repetir e sem as
+# versoes que o driver so tenta: a pasta tem um da mesma familia), a do
 # microcodigo (as linhas "microcode:" do comeco do boot, que o tail dos avisos do kernel cortaria), a do video 3D (a
 # saida do tos-video e se o X tem o modulo glamor) e a do som (os cartoes e os codecs do ALSA, a decisao do S12som e as
 # saidas do PipeWire), e a dos discos (cada um de /sys/block, menos loop, ram e zram).
 # No boot, o tos-rcs abre o tty1 e o tty1 vira o terminal de controle da sessao; quando o tos-rcs termina (logo depois
 # do S99scrapcade), o nucleo manda SIGHUP ao grupo de processos do terminal, as vezes antes de o subshell da espera
 # comecar (o PC ocupado no boot: um caso atrasa o comeco dele). Aqui um terminal falso faz o papel do tty1,
-# um dmesg falso, o do nucleo, um tos-video falso, o da imagem, e um wpctl falso, o do PipeWire, e uma pasta falsa, o /sys/block.
+# um dmesg falso, o do nucleo, um tos-video falso, o da imagem, e um wpctl falso, o do PipeWire, e pastas falsas, o
+# /sys/block e o /lib/firmware.
 #   python3 tests/teste-diagnostico.py        (TOS_SH=<sh> escolhe o shell, por exemplo o busybox da imagem)
 import os, pty, re, sys, tempfile, time
 
@@ -53,12 +55,13 @@ DISCOS = ("mmcblk0 0.1 removivel=0 SD64G\nnvme0n1 512.1 removivel=0 Samsung SSD 
           "sda 64.4 removivel=1 Ultra\nvda 3.2 removivel=0")
 
 
-def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False):
+def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware=()):
     """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado, um tos-video
     falso que imprime VIDEO e um wpctl falso; com glamor=True, o modulo glamor do X existe; com som=True, o ALSA tem
     CARTOES e CODECS, o S12som decidiu e o wpctl mostra WPCTL (so com o PipeWire do sistema, em /run/pipewire); com
     atraso=True, o subshell da espera so comeca meio segundo depois de nascer, quando quem o chamou ja saiu (o PC
-    ocupado no boot); com discos=True, o /sys/block (sempre falso) tem os BLOCOS. Devolve o diagnostico escrito."""
+    ocupado no boot); com discos=True, o /sys/block (sempre falso) tem os BLOCOS; firmware: os caminhos, relativos,
+    que o /lib/firmware (sempre falso) tem, vazios. Devolve o diagnostico escrito."""
     diag = os.path.join(d, "diagnostico.txt")
     falso = os.path.join(d, "bin")
     modulo = os.path.join(d, "libglamoregl.so")
@@ -75,6 +78,8 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False):
         script = script.replace(velho, novo)
     blocos = os.path.join(d, "block")
     script = script.replace("/sys/block", blocos)   # sem a conferencia acima: e a secao nova (sem ela, o caso dos discos falha)
+    pasta_fw = os.path.join(d, "firmware")
+    script = script.replace("/lib/firmware", pasta_fw)   # sem conferencia: o S98 de antes nao lia a pasta (o caso falha)
     if atraso:
         if script.count("\n(\n") != 1:
             print("FALHA: o S98diagnostico nao abre mais a espera com '(' numa linha so: ajuste o teste")
@@ -84,6 +89,10 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False):
     with open(copia, "w") as f:
         f.write(script)
     os.mkdir(falso)
+    os.mkdir(pasta_fw)
+    for nome in firmware:
+        os.makedirs(os.path.dirname(os.path.join(pasta_fw, nome)), exist_ok=True)
+        open(os.path.join(pasta_fw, nome), "w").close()
     with open(os.path.join(d, "dmesg.txt"), "w") as f:
         f.write(dmesg)
     with open(os.path.join(d, "video.txt"), "w") as f:
@@ -161,6 +170,22 @@ with tempfile.TemporaryDirectory() as d:
     texto = roda(d, REDE, glamor=True)
 caso("a saida do tos-video na secao do video 3D, e o glamor do X",
      "== video 3D\n" + VIDEO + "== glamor no X: sim\n" in texto, f"(arquivo: {texto[:400]!r})")
+# o driver tenta versoes mais novas que a da imagem antes da que tem: essas nao faltaram (a mesma familia na pasta:
+# sem a compressao do fim e sem o -N ou -cN antes da extensao); a pasta e a do nome, mesmo numa subpasta
+TENTOU = "".join(f"[    3.{i:03d}] Direct firmware load for {n} failed with error -2\n" for i, n in enumerate((
+    "iwlwifi-sc-a0-wh-b0-c101.ucode", "iwlwifi-sc-a0-wh-b0-c99.ucode", "iwlwifi-sc-a0-wh-a0-c99.ucode",
+    "rtl_bt/rtl8761cu_fw.bin", "ath10k/QCA6174/hw3.0/firmware-6.bin"))) + REDE
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, TENTOU, firmware=("iwlwifi-sc-a0-wh-b0-101.ucode", "iwlwifi-sc-a0-wh-b0.pnvm",
+                                      "rtl_bt/rtl8761bu_fw.bin", "ath10k/QCA6174/hw3.0/firmware-4.bin.zst"))
+caso("as versoes que o driver tenta antes da que a imagem tem nao aparecem",
+     "== firmwares que faltaram\niwlwifi-sc-a0-wh-a0-c99.ucode\nrtl_bt/rtl8761cu_fw.bin\n== avisos do kernel" in texto,
+     f"(arquivo: ...{texto[-400:]!r})")
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, "[    3.001] Direct firmware load for iwlwifi-sc-a0-wh-b0-c99.ucode failed with error -2\n" + REDE,
+                 firmware=("iwlwifi-sc-a0-wh-b0-101.ucode",))
+caso("so tentativas de versoes que a imagem tem: nenhum",
+     "== firmwares que faltaram\nnenhum\n== avisos do kernel" in texto, f"(arquivo: ...{texto[-300:]!r})")
 MICRO = ("[    0.000000] microcode: Current revision: 0x000000f4\n"
          "[    0.000000] microcode: Updated early from: 0x000000f0\n")
 DRM = "".join(f"[    6.{i:03d}] [drm] amdgpu 0000:03:00.0: linha {i}\n" for i in range(100))
