@@ -15,6 +15,10 @@ define TOS_CONFERIR_NUCLEO
 endef
 LINUX_POST_CONFIGURE_HOOKS += TOS_CONFERIR_NUCLEO
 
+# ScrapCade: o núcleo compilado como scrapcade@scrapcade, e não com o nome de quem compilou e do PC dele. O nome
+# aparece no /proc/version e na primeira linha das mensagens do núcleo (dmesg).
+LINUX_MAKE_ENV += KBUILD_BUILD_USER=scrapcade KBUILD_BUILD_HOST=scrapcade
+
 # ScrapCade: firmwares de PC que o linux-firmware publicou depois da versão do Buildroot (20251011), avulsos de uma
 # etiqueta do repositório oficial, pelo espelho do GitLab (o git.kernel.org recusa download automático). O sha256 de
 # cada um fica em board/x86_64/patches/linux-firmware/linux-firmware.hash, e o trecho do WHENCE deles, com as
