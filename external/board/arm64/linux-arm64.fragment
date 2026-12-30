@@ -1,0 +1,58 @@
+# ScrapCade OS: o nucleo do Raspberry Pi 4 e 5, por cima do bcm2711_defconfig. Vem depois do linux-usb.fragment e
+# manda. O que o init usa vai embutido, porque o initrd nao carrega modulos.
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_ZSTD=y
+CONFIG_OVERLAY_FS=y
+CONFIG_EXFAT_FS=y
+CONFIG_FAT_FS=y
+CONFIG_VFAT_FS=y
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_ISO8859_1=y
+CONFIG_NLS_UTF8=y
+CONFIG_BLK_DEV_SR=y
+CONFIG_MMC=y
+CONFIG_MMC_BLOCK=y
+CONFIG_MMC_SDHCI=y
+CONFIG_MMC_SDHCI_PLTFM=y
+CONFIG_MMC_SDHCI_IPROC=y
+CONFIG_MMC_SDHCI_BRCMSTB=y
+CONFIG_MMC_BCM2835=y
+CONFIG_USB_STORAGE=y
+CONFIG_USB_UAS=y
+CONFIG_BLK_DEV_NVME=y
+CONFIG_PCIE_BRCMSTB=y
+CONFIG_MFD_RP1=y
+CONFIG_USB_XHCI_HCD=y
+CONFIG_USB_XHCI_PCI=y
+CONFIG_USB_XHCI_PLATFORM=y
+CONFIG_USB_DWC3=y
+# o video embutido mostra a logo cedo, e pede o som embutido porque leva o som pelo HDMI
+CONFIG_DRM=y
+CONFIG_DRM_VC4=y
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+CONFIG_LOGO=y
+CONFIG_LOGO_LINUX_CLUT224=y
+CONFIG_SND=y
+CONFIG_SND_SOC=y
+# a maquina virtual de teste: virtio, a serial PL011, o relogio PL031 e o botao de energia (PL061 com gpio-keys)
+CONFIG_PCI_HOST_GENERIC=y
+CONFIG_VIRTIO_PCI=y
+CONFIG_VIRTIO_BLK=y
+CONFIG_VIRTIO_NET=y
+CONFIG_DRM_VIRTIO_GPU=y
+CONFIG_SERIAL_AMBA_PL011=y
+CONFIG_SERIAL_AMBA_PL011_CONSOLE=y
+CONFIG_RTC_DRV_PL031=y
+CONFIG_GPIO_PL061=y
+CONFIG_KEYBOARD_GPIO=y
+# o vigia da tentativa unica: o do Pi e o da maquina virtual, que o init pode parar
+CONFIG_WATCHDOG=y
+# CONFIG_WATCHDOG_NOWAYOUT is not set
+CONFIG_BCM2835_WDT=y
+CONFIG_I6300ESB_WDT=y
+# o acesso direto aos controles fica desligado, como no PC (desenho da v0.25, decisao 8)
+# CONFIG_HIDRAW is not set
+# os modulos sem compressao, como no PC: o depmod da compilacao e o udev do aparelho leem direto, e o squashfs ja
+# comprime
+# CONFIG_MODULE_COMPRESS is not set

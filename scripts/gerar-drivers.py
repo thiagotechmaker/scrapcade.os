@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 # ScrapCade: escreve o external/board/x86_64/linux-drivers.fragment com os drivers que o Arch liga no 6.18, por tipo
-# de peca (desenho da v0.25, decisao 3). As regras sao os dados abaixo: mude aqui e gere de novo.
+# de peca (desenho da v0.25, decisao 3), e, com --alvo arm64, o external/board/arm64/linux-usb.fragment do nucleo do
+# Raspberry: so controles, rede USB e Wi-Fi USB, Bluetooth e som USB (desenho da versao ARM). As regras sao os dados
+# abaixo: mude aqui e gere de novo.
 #   python3 scripts/gerar-drivers.py --fonte <codigo do nucleo> --arch-config <configuracao do Arch> \
 #       --nosso <linux.config> <linux-tos.fragment> [<linux-i686.fragment>] --saida <linux-drivers.fragment>
+#   python3 scripts/gerar-drivers.py --alvo arm64 --fonte <codigo do nucleo do Raspberry> --arch-config <a mesma> \
+#       --nosso <linux-arm64.fragment> --saida <linux-usb.fragment>
 # O fechamento pelas dependencias roda o merge_config.sh e o "make olddefconfig" do proprio nucleo em pastas
-# temporarias, com ARCH=x86_64 e ARCH=i386: o --fonte precisa ser um codigo limpo, extraido do zero, e o flex e o
-# bison precisam estar no PATH (os do Buildroot servem: output/x86_64/host/bin). --sem-fechamento pula essa parte.
+# temporarias, com ARCH=x86_64 e ARCH=i386 (com --alvo arm64, ARCH=arm64 por cima do bcm2711_defconfig): o --fonte
+# precisa ser um codigo limpo, extraido do zero, e o flex e o bison precisam estar no PATH (os do Buildroot servem:
+# output/x86_64/host/bin). --sem-fechamento pula essa parte.
 import argparse, collections, datetime, glob, os, re, subprocess, sys, tempfile
 
 TIPOS = [
@@ -56,6 +61,18 @@ EMBUTIDOS = {"SATA_AHCI", "ATA_PIIX", "BLK_DEV_NVME", "VMD",
 NAO_PUXA_DE = ("arch/x86/kvm/", "arch/x86/xen/", "block/", "init/", "kernel/", "lib/", "mm/", "security/", "virt/",
                "drivers/fpga/", "drivers/infiniband/", "drivers/staging/", "drivers/vdpa/", "drivers/vfio/")
 RODADAS = 10
+# --alvo arm64 (desenho da versao ARM): o nucleo do Raspberry leva do PC so estes tipos. Dentro deles, so o que depende
+# de USB (usb_arm64); os conjuntos de INTEIROS_ARM64 e o nucleo do HID (o drivers/hid/Kconfig, com os drivers dos
+# controles por Bluetooth) entram inteiros. O resto do Pi vem do bcm2711_defconfig.
+TIPOS_ARM64 = [
+    ("controles", ("drivers/hid/", "drivers/input/joystick/")),
+    ("rede USB e Wi-Fi USB", ("drivers/net/usb/", "drivers/net/wireless/", "net/wireless/", "net/mac80211/")),
+    ("Bluetooth", ("drivers/bluetooth/", "net/bluetooth/")),
+    ("som USB", ("sound/usb/",)),
+]
+INTEIROS_ARM64 = ("net/wireless/", "net/mac80211/", "net/bluetooth/")
+NUCLEO_HID = "drivers/hid/Kconfig"
+DEFCONFIG_ARM64 = "bcm2711_defconfig"
 SO_64 = re.compile(r"(?<![!\w])(X86_64|64BIT)\b")
 SIMBOLO = re.compile(r"\b(?=\w*[A-Z])[A-Z0-9_]+\b")   # 6LOWPAN e 64BIT tambem sao nomes
 TOKENS = re.compile(r'\|\||&&|!=|<=|>=|[!()=<>]|"[^"]*"|[\w.\-]+')
@@ -87,6 +104,7 @@ class Kconfig:
 
     def __init__(self, fonte, srcarch="x86"):
         self.fonte, self.srcarch, self.simbolos, self.lidos, self._termos = fonte, srcarch, {}, set(), {}
+        self._usb = None
         if os.path.isfile(os.path.join(fonte, "Kconfig")):
             self.le("Kconfig", [])
         else:
@@ -215,11 +233,32 @@ def rede_de_servidor(kc, fonte):
     return fora
 
 
-def grupo(kc, nome):
+def usb_arm64(kc):
+    """--alvo arm64: as opcoes dos TIPOS_ARM64 cuja condicao (com os if e menu em volta) cita um simbolo que comeca com
+    USB, e as que dependem de uma opcao escolhida assim (a vibracao do xpad, o btusb da MediaTek)."""
+    if kc._usb is None:
+        prefixos = tuple(p for _, ps in TIPOS_ARM64 for p in ps)
+        candidatas = {n for n, defs in kc.simbolos.items() if any(d["arquivo"].startswith(prefixos) for d in defs)}
+        usb = {n for n in candidatas if any(t.startswith("USB") for t in kc.termos(n))}
+        novas = usb
+        while novas:
+            novas = {n for n in candidatas - usb if kc.termos(n) & usb}
+            usb |= novas
+        kc._usb = usb
+    return kc._usb
+
+
+def grupo(kc, nome, alvo=None):
+    defs = kc.simbolos.get(nome, [])
+    if alvo == "arm64":   # so os TIPOS_ARM64; dentro deles, o que entra inteiro e o que depende de USB
+        if not (nome in usb_arm64(kc) or
+                any(d["arquivo"].startswith(INTEIROS_ARM64) or d["arquivo"] == NUCLEO_HID for d in defs)):
+            return None
+        return next((t for t, prefixos in TIPOS_ARM64 if any(d["arquivo"].startswith(prefixos) for d in defs)), None)
     if nome in AVULSAS:
         return AVULSAS[nome]
     for tipo, prefixos in TIPOS:
-        if any(d["arquivo"].startswith(prefixos) for d in kc.simbolos.get(nome, [])):
+        if any(d["arquivo"].startswith(prefixos) for d in defs):
             return tipo
     return PARTIDA if nome in EMBUTIDOS else None
 
@@ -229,19 +268,20 @@ def embutido(kc, nome):
                                  any(d["arquivo"].startswith("drivers/ata/") for d in kc.simbolos.get(nome, [])))
 
 
-def escolhe(kc, arch, nosso, tos, servidor, base=None):
+def escolhe(kc, arch, nosso, tos, servidor, base=None, alvo=None):
     """nome -> [valor, grupo], e quantas ficaram de fora por cada motivo. nosso: o que os nossos arquivos escrevem;
     base: a configuracao final de hoje, sem este fragmento (o que ja e y nela, escrito ou por padrao, continua y)."""
     pedidos, motivos, base = {}, collections.Counter(), base or {}
+    manda = "o linux-arm64.fragment manda" if alvo == "arm64" else "o linux-tos.fragment manda"
     for nome in sorted(kc.simbolos):
-        g, tipo = grupo(kc, nome), kc.tipo(nome)
+        g, tipo = grupo(kc, nome, alvo), kc.tipo(nome)
         if g is None or tipo not in ("bool", "tristate") or arch.get(nome) not in ("y", "m"):
             continue
         valor = "y" if tipo == "bool" or embutido(kc, nome) or base.get(nome) == "y" else "m"
         motivo = ("sem pergunta (so liga quando outra opcao escolhe)" if not kc.pergunta(nome) else
                   f"{nome} ({FICAM_DE_FORA[nome]})" if nome in FICAM_DE_FORA else
                   "rede de servidor" if nome in servidor else
-                  "o linux-tos.fragment manda" if nome in tos else
+                  manda if nome in tos else
                   "ja na nossa configuracao" if nosso.get(nome) in ("y", valor) else None)
         if motivo:
             motivos[motivo] += 1
@@ -250,14 +290,24 @@ def escolhe(kc, arch, nosso, tos, servidor, base=None):
     return pedidos, motivos
 
 
-def escreve(caminho, pedidos, fora, versao_arch, motivos):
+def escreve(caminho, pedidos, fora, versao_arch, motivos, alvo=None):
     contagem = collections.Counter(g for v, g in pedidos.values())
-    ordem = [t for t, _ in TIPOS] + [PARTIDA, DEPENDENCIAS]
+    hoje = f"{datetime.date.today():%d/%m/%Y}"
+    if alvo == "arm64":
+        ordem = [t for t, _ in TIPOS_ARM64] + [DEPENDENCIAS]
+        cabecalho = ("# ScrapCade: drivers USB do nucleo ARM (desenho da versao ARM): controles, rede USB e Wi-Fi USB,\n"
+                     "# Bluetooth e som USB\n"
+                     f"# Arquivo gerado por scripts/gerar-drivers.py --alvo arm64 em {hoje}, a partir da configuracao\n"
+                     f"# do Arch (Linux/x86 {versao_arch}). Nao edite a mao: mude as regras no script e gere de novo.\n"
+                     "# O linux-arm64.fragment vem depois deste e manda.\n")
+    else:
+        ordem = [t for t, _ in TIPOS] + [PARTIDA, DEPENDENCIAS]
+        cabecalho = ("# ScrapCade: drivers por tipo de peca (desenho da v0.25, decisao 3)\n"
+                     f"# Arquivo gerado por scripts/gerar-drivers.py em {hoje}, a partir da configuracao\n"
+                     f"# do Arch (Linux/x86 {versao_arch}). Nao edite a mao: mude as regras no script e gere de novo.\n"
+                     "# As escolhas deliberadas ficam no linux-tos.fragment, que vem depois deste e manda.\n")
     with open(caminho, "w", encoding="utf-8", newline="\n") as f:
-        f.write("# ScrapCade: drivers por tipo de peca (desenho da v0.25, decisao 3)\n"
-                f"# Arquivo gerado por scripts/gerar-drivers.py em {datetime.date.today():%d/%m/%Y}, a partir da configuracao\n"
-                f"# do Arch (Linux/x86 {versao_arch}). Nao edite a mao: mude as regras no script e gere de novo.\n"
-                "# As escolhas deliberadas ficam no linux-tos.fragment, que vem depois deste e manda.\n")
+        f.write(cabecalho)
         for g in ordem:
             nomes = sorted(n for n, (v, gr) in pedidos.items() if gr == g)
             if nomes:
@@ -273,10 +323,15 @@ def escreve(caminho, pedidos, fora, versao_arch, motivos):
                 f"; o nosso nucleo nao deixa {len(fora)}\n")
 
 
-def configura(fonte, arch, arquivos, pasta):
-    """A configuracao final que o nucleo monta com estes arquivos (como o Buildroot faz)."""
-    for cmd in ([os.path.join(fonte, "scripts", "kconfig", "merge_config.sh"), "-m", "-O", pasta] + arquivos,
-                ["make", "-s", "-C", fonte, f"O={pasta}", f"ARCH={arch}", "olddefconfig"]):
+def configura(fonte, arch, arquivos, pasta, defconfig=None):
+    """A configuracao final que o nucleo monta com estes arquivos (como o Buildroot faz: com um defconfig, ele vira
+    primeiro a .config inteira, e os arquivos entram por cima dela)."""
+    antes = []
+    if defconfig:
+        antes = [["make", "-s", "-C", fonte, f"O={pasta}", f"ARCH={arch}", defconfig]]
+        arquivos = [os.path.join(pasta, ".config")] + arquivos
+    for cmd in antes + [[os.path.join(fonte, "scripts", "kconfig", "merge_config.sh"), "-m", "-O", pasta] + arquivos,
+                        ["make", "-s", "-C", fonte, f"O={pasta}", f"ARCH={arch}", "olddefconfig"]]:
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode:
             erro(f"falhou: {' '.join(cmd)}\n{p.stdout[-2000:]}{p.stderr[-2000:]}")
@@ -382,7 +437,7 @@ def nao_puxa(kc, nome):
     return any(d["arquivo"].startswith(NAO_PUXA_DE) for d in kc.simbolos.get(nome, []))
 
 
-def acrescenta(kc, pedidos, final, arch, tos, servidor, puxados=None, de_32=False):
+def acrescenta(kc, pedidos, final, arch, tos, servidor, puxados=None, de_32=False, alvo=None):
     """Uma rodada do fechamento: para cada opcao que caiu, o menor pedaco do que o Arch liga e nos nao que faz a
     condicao dela valer. Nao entram o que fica de fora, a rede de servidor, o que o linux-tos.fragment cita e as partes
     centrais do nucleo (NAO_PUXA_DE). O que entra novo vai para puxados."""
@@ -403,7 +458,7 @@ def acrescenta(kc, pedidos, final, arch, tos, servidor, puxados=None, de_32=Fals
                                (s in pedidos and pedidos[s][0] == "y")) else "m"
         for s, v in liga(cond, final, alvos, precisa).items():
             if s not in pedidos:
-                pedidos[s] = [v, grupo(kc, s) or DEPENDENCIAS]
+                pedidos[s] = [v, grupo(kc, s, alvo) or DEPENDENCIAS]
                 puxados.add(s)
                 novos += 1
             elif v == "y" and pedidos[s][0] == "m":
@@ -425,31 +480,79 @@ def solta_sobras(kc, pedidos, puxados, finais):
     return tirados
 
 
+def fecha_arm64(a, kc, arch, nosso, tos, servidor, versao, fora, puxados, tirados):
+    """O fechamento do --alvo arm64: o do PC numa arquitetura so, ARCH=arm64 por cima do bcm2711_defconfig, com o
+    fragmento gerado antes e o linux-arm64.fragment depois (a ordem da receita). Preenche fora, puxados e tirados."""
+    with tempfile.TemporaryDirectory() as tmp:
+        frag, pasta = os.path.join(tmp, "linux-usb.fragment"), os.path.join(tmp, "arm64")
+        os.makedirs(pasta)
+
+        def final(arquivos):
+            return configura(a.fonte, "arm64", arquivos, pasta, DEFCONFIG_ARM64)
+
+        base = {n: v for n, v in final([a.nosso[0]]).items() if v == "y"}   # a de hoje, sem este fragmento
+        pedidos, motivos = escolhe(kc, arch, nosso, tos, servidor, base, alvo="arm64")
+        arquivos = [frag, a.nosso[0]]
+        for rodada in range(1, RODADAS + 1):
+            escreve(frag, pedidos, {}, versao, motivos, "arm64")
+            novos = acrescenta(kc, pedidos, final(arquivos), arch, tos, servidor, puxados, alvo="arm64")
+            print(f"fechamento: rodada {rodada}, {novos} opcoes acrescentadas")
+            if not novos:
+                break
+        for volta in range(5):   # tira o que nao liga e as dependencias que sobraram, ate parar de mudar
+            escreve(frag, pedidos, {}, versao, motivos, "arm64")
+            cfg = final(arquivos)
+            caiu = caidos(pedidos, cfg)
+            for n in caiu:
+                if cfg.get(n) == "m":   # pedido y que so fica m: pede m, e a linha do fim mostra por que
+                    fora[n] = f"{kc.condicoes(n)}; pedido y, so fica m"
+                    pedidos[n][0] = "m"
+                else:
+                    fora[n] = kc.condicoes(n)
+                    del pedidos[n]
+            if caiu:
+                escreve(frag, pedidos, {}, versao, motivos, "arm64")
+                cfg = final(arquivos)
+            sobras = solta_sobras(kc, pedidos, puxados, [cfg])
+            tirados += sobras
+            print(f"fechamento: conferencia {volta + 1}, {len(caiu)} opcoes nao ligam, {len(sobras)} dependencias soltas")
+            if not caiu and not sobras:
+                break
+    return pedidos, motivos
+
+
 def main():
     ap = argparse.ArgumentParser(description="Escreve o linux-drivers.fragment a partir da configuracao do Arch.")
     ap.add_argument("--fonte", required=True, help="codigo do nucleo, limpo")
     ap.add_argument("--arch-config", required=True, help="configuracao do nucleo do Arch")
     ap.add_argument("--nosso", nargs="+", required=True, metavar="ARQUIVO",
-                    help="linux.config, linux-tos.fragment e, para a de 32 bits, linux-i686.fragment")
+                    help="linux.config, linux-tos.fragment e, para a de 32 bits, linux-i686.fragment; com --alvo arm64, "
+                         "so o linux-arm64.fragment")
     ap.add_argument("--saida", required=True)
     ap.add_argument("--sem-fechamento", action="store_true", help="nao roda o nucleo (para os testes)")
+    ap.add_argument("--alvo", choices=("arm64",), help="o linux-usb.fragment do nucleo do Raspberry")
     a = ap.parse_args()
-    if not 2 <= len(a.nosso) <= 3:
+    if a.alvo and len(a.nosso) != 1:
+        erro("com --alvo arm64, --nosso pede so o linux-arm64.fragment")
+    if not a.alvo and not 2 <= len(a.nosso) <= 3:
         erro("--nosso pede a linux.config, o linux-tos.fragment e, se houver, o linux-i686.fragment")
     for c in [a.arch_config] + a.nosso:
         if not os.path.isfile(c):
             erro(f"falta o arquivo {c}")
     texto_arch = open(a.arch_config, encoding="utf-8", errors="replace").read(400)
     versao = (re.search(r"# Linux/\S+ (\S+) Kernel Configuration", texto_arch) or [None, "?"])[1]
-    arch, tos = le_config(a.arch_config), set(le_config(a.nosso[1]))
+    # o arquivo que manda: o linux-tos.fragment no PC; no ARM, o proprio linux-arm64.fragment
+    arch, tos = le_config(a.arch_config), set(le_config(a.nosso[0 if a.alvo else 1]))
     nosso = le_config(a.nosso[0])
     if len(a.nosso) == 3:
         nosso.update(le_config(a.nosso[2]))
-    kc = Kconfig(a.fonte)
+    kc = Kconfig(a.fonte, "arm64" if a.alvo else "x86")
     servidor = rede_de_servidor(kc, a.fonte)
     fora, so_32, puxados, tirados = {}, {}, set(), []
     if a.sem_fechamento:
-        pedidos, motivos = escolhe(kc, arch, nosso, tos, servidor)
+        pedidos, motivos = escolhe(kc, arch, nosso, tos, servidor, alvo=a.alvo)
+    elif a.alvo:
+        pedidos, motivos = fecha_arm64(a, kc, arch, nosso, tos, servidor, versao, fora, puxados, tirados)
     else:
         with tempfile.TemporaryDirectory() as tmp:
             frag = os.path.join(tmp, "linux-drivers.fragment")
@@ -493,7 +596,7 @@ def main():
                 if not caiu and not sobras:
                     break
             so_32 = {n: kc.condicoes(n) for n in caidos(pedidos, final32)}
-    escreve(a.saida, pedidos, fora, versao, motivos)
+    escreve(a.saida, pedidos, fora, versao, motivos, a.alvo)
     contagem = collections.Counter(g for v, g in pedidos.values())
     for g, n in sorted(contagem.items(), key=lambda x: -x[1]):
         print(f"{g}: {n}")

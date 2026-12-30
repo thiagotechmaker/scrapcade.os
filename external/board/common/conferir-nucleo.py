@@ -2,9 +2,10 @@
 # ScrapCade: confere que toda opcao pedida nos nossos arquivos do nucleo (a configuracao e os fragmentos) esta na
 # configuracao final. Roda pelo gancho TOS_CONFERIR_NUCLEO do external/external.mk, logo depois de configurar o
 # nucleo; se faltar alguma, a construcao para (desenho da v0.25, decisao 3: nenhum driver some sem ninguem ver).
-#   conferir-nucleo.py --fonte <LINUX_DIR> --final <LINUX_DIR>/.config [--arch i686] <arquivo pedido>...
+#   conferir-nucleo.py --fonte <LINUX_DIR> --final <LINUX_DIR>/.config [--arch i686|arm64] <arquivo pedido>...
 # Os pedidos sao "CONFIG_X=y|m" e "# CONFIG_X is not set", lidos na ordem dos arquivos: o de depois manda.
-# Pedido m que ficou y esta certo.
+# Pedido m que ficou y esta certo. Com --arch arm64, as opcoes vem do arch/arm64 (e nao do arch/x86), e as regras de 32
+# bits nao valem.
 import argparse, os, re, sys
 
 # Na de 32 bits, opcao pedida que nao liga ali por outro motivo que nao um "depends on" de 64 bits:
@@ -23,8 +24,10 @@ SEM_32 = {
 
 PEDIDO = re.compile(r"(CONFIG_\w+)=([ymn])\s*$|# (CONFIG_\w+) is not set\s*$")
 SO_64 = re.compile(r"(?<![!\w])(X86_64|64BIT)\b")
-# pastas da fonte sem Kconfig de PC: as outras arquiteturas, os testes do proprio kconfig e a documentacao
-FORA = {"arch": lambda p: p != "x86", "scripts": lambda p: p == "kconfig", ".": lambda p: p == "Documentation"}
+# pastas da fonte sem Kconfig da compilacao: as outras arquiteturas (fica so a de PASTA_ARCH), os testes do proprio
+# kconfig e a documentacao
+FORA = {"scripts": lambda p: p == "kconfig", ".": lambda p: p == "Documentation"}
+PASTA_ARCH = {"x86_64": "x86", "i686": "x86", "arm64": "arm64"}
 
 
 def erro(msg):
@@ -111,13 +114,14 @@ def le_kconfig(caminho, rel, simbolos):
             atual = bloco = None
 
 
-def simbolos_da_fonte(fonte):
+def simbolos_da_fonte(fonte, pasta_arch="x86"):
     if not os.path.isdir(fonte):
         erro(f"falta a fonte do nucleo {fonte}")
+    fora = dict(FORA, arch=lambda p: p != pasta_arch)
     simbolos = {}
     for raiz, pastas, arquivos in os.walk(fonte):
         rel = os.path.relpath(raiz, fonte)
-        pastas[:] = sorted(p for p in pastas if not p.startswith(".") and not (rel in FORA and FORA[rel](p)))
+        pastas[:] = sorted(p for p in pastas if not p.startswith(".") and not (rel in fora and fora[rel](p)))
         for a in sorted(arquivos):
             if a.startswith("Kconfig"):
                 c = os.path.join(raiz, a)
@@ -129,10 +133,10 @@ def main():
     ap = argparse.ArgumentParser(description="Confere as opcoes pedidas do nucleo na configuracao final.")
     ap.add_argument("--fonte", required=True, help="pasta da fonte do nucleo (LINUX_DIR)")
     ap.add_argument("--final", required=True, help="configuracao final (LINUX_DIR/.config)")
-    ap.add_argument("--arch", choices=("x86_64", "i686"), default="x86_64")
+    ap.add_argument("--arch", choices=tuple(PASTA_ARCH), default="x86_64")
     ap.add_argument("pedidos", nargs="+", help="a configuracao e os fragmentos, na ordem do Buildroot")
     a = ap.parse_args()
-    pedidos, final, simbolos = le_pedidos(a.pedidos), le_final(a.final), simbolos_da_fonte(a.fonte)
+    pedidos, final, simbolos = le_pedidos(a.pedidos), le_final(a.final), simbolos_da_fonte(a.fonte, PASTA_ARCH[a.arch])
     faltas, fora32 = [], []
     for nome, (valor, arq, linha) in pedidos.items():
         agora = final.get(nome, "n")

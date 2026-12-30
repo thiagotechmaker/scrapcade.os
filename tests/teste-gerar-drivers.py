@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Confere as regras do scripts/gerar-drivers.py (desenho da v0.25, decisao 3) com um codigo do nucleo falso, uma
-# configuracao do Arch falsa e a nossa. O fechamento pelas dependencias precisa do nucleo de verdade e e conferido
-# pela construcao (a conferencia do nucleo); aqui o script roda com --sem-fechamento.
+# Confere as regras do scripts/gerar-drivers.py (desenho da v0.25, decisao 3; e, com --alvo arm64, o desenho da versao
+# ARM) com um codigo do nucleo falso, uma configuracao do Arch falsa e a nossa. O fechamento pelas dependencias precisa
+# do nucleo de verdade e e conferido pela construcao (a conferencia do nucleo); aqui o script roda com --sem-fechamento.
 #   python3 tests/teste-gerar-drivers.py
-import os, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, "..", "scripts", "gerar-drivers.py")
@@ -45,6 +45,34 @@ CONFIG_ACPI_DEBUG=y
 CONFIG_BLK_DEV_NVME=m
 CONFIG_VMXNET3=m
 CONFIG_TUN=m
+"""
+# o fragmento do PC que o script escrevia antes do --alvo arm64, com a data trocada por <data>: sem --alvo, a saida
+# continua igual, byte a byte
+FRAGMENTO_PC = """# ScrapCade: drivers por tipo de peca (desenho da v0.25, decisao 3)
+# Arquivo gerado por scripts/gerar-drivers.py em <data>, a partir da configuracao
+# do Arch (Linux/x86 6.18.68). Nao edite a mao: mude as regras no script e gere de novo.
+# As escolhas deliberadas ficam no linux-tos.fragment, que vem depois deste e manda.
+
+# --- rede por cabo, por USB e Wi-Fi (2 opcoes)
+CONFIG_E1000E=m
+CONFIG_FOO=m
+
+# --- discos, cartoes e leitores (3 opcoes)
+CONFIG_BLK_DEV_NVME=y
+CONFIG_SATA_AHCI=y
+CONFIG_SATA_NV=y
+
+# --- video (1 opcoes)
+CONFIG_BAR=y
+
+# --- teclas, bateria e energia de notebook (1 opcoes)
+CONFIG_ACPI_BATTERY=m
+
+# --- maquinas virtuais (1 opcoes)
+CONFIG_VMXNET3=m
+
+# resumo: rede por cabo, por USB e Wi-Fi 2; discos, cartoes e leitores 3; video 1; teclas, bateria e energia de notebook 1; maquinas virtuais 1; total 8
+# resumo: de fora: HIDRAW (decisao 8) 1; ja na nossa configuracao 1; o linux-tos.fragment manda 1; rede de servidor 3; o nosso nucleo nao deixa 0
 """
 falhas = 0
 
@@ -110,6 +138,8 @@ with tempfile.TemporaryDirectory() as d:
     confere("cabecalho com a versao do Arch e o aviso",
             any("6.18.68" in l for l in linhas[:6]) and any("gerado" in l for l in linhas[:6]), mostra)
     confere("resumo no fim", any(l.startswith("# resumo") for l in linhas[-15:]), mostra)
+    confere("pc_igual: sem --alvo, o fragmento e o de antes do --alvo arm64, byte a byte",
+            re.sub(r" em \d\d/\d\d/\d{4},", " em <data>,", texto) == FRAGMENTO_PC, mostra)
 
 # com o Kconfig de cima, como no nucleo de verdade: so entra o que um source alcanca, e o if em volta do source vale
 # para o arquivo chamado (ICE_EXTRA so depende do ICE por esse if)
@@ -268,6 +298,86 @@ except Exception as e:
 confere("o fim do fragmento diz 'fica em m' (A) e 'fica de fora' (C)",
         "# fica em m: CONFIG_A (depende de: B; pedido y, so fica m)\n" in texto and "CONFIG_A=m\n" in texto and
         "# fica de fora: CONFIG_C (depende de: D)\n" in texto, texto[-300:])
+
+# --alvo arm64 (desenho da versao ARM): so controles, rede USB e Wi-Fi USB, Bluetooth e som USB. Dentro deles, so o que
+# depende de um simbolo que comeca com USB (contando os if e menu em volta) e o que depende de uma opcao escolhida
+# assim; net/wireless, net/mac80211, net/bluetooth e o nucleo do HID (drivers/hid/Kconfig) entram inteiros. O
+# linux-arm64.fragment (o --nosso) vem depois e manda.
+KCONFIG_ARM = {
+    "drivers/hid/Kconfig": 'config HID_X\n\ttristate "hid-x"\n',
+    "drivers/hid/i2c-hid/Kconfig": 'config I2C_HID_X\n\ttristate "i2c-hid"\n\tdepends on I2C\n',
+    "drivers/net/ethernet/intel/Kconfig": 'config E1000\n\ttristate "e1000"\n\tdepends on PCI\n',
+    "drivers/net/wireless/Kconfig": ('config W_PCI\n\ttristate "w-pci"\n\tdepends on PCI\n\n'
+                                     'config W_PCI_EXTRA\n\tbool "w-pci-extra"\n\tdepends on W_PCI\n\n'
+                                     'config W_USB\n\ttristate "w-usb"\n\tdepends on USB\n'),
+    "drivers/net/usb/Kconfig": ('menuconfig USB_NET_DRIVERS\n\ttristate "usb-net"\n\tdepends on USB\n\n'
+                                'if USB_NET_DRIVERS\n\nconfig USB_RTL_X\n\ttristate "r8152"\n\nendif\n'),
+    "drivers/bluetooth/Kconfig": ('config BT_HCIBTUSB\n\ttristate "btusb"\n\tdepends on USB\n\n'
+                                  'config BT_HCIBTUSB_MTK\n\tbool "mtk"\n\tdepends on BT_HCIBTUSB\n\n'
+                                  'config BT_HCIUART\n\ttristate "bt-uart"\n\tdepends on SERIAL_DEV_BUS\n'),
+    "drivers/input/joystick/Kconfig": ('config JOYSTICK_XPAD\n\ttristate "xpad"\n\tdepends on USB_ARCH_HAS_HCD\n\n'
+                                       'config JOYSTICK_XPAD_FF\n\tbool "xpad-ff"\n\tdepends on JOYSTICK_XPAD\n'),
+    "sound/usb/Kconfig": 'config SND_USB_AUDIO\n\ttristate "usb-audio"\n\tdepends on USB\n',
+    "net/mac80211/Kconfig": 'config MAC80211_X\n\ttristate "mac80211"\n',
+    "net/bluetooth/Kconfig": 'config BT_X\n\ttristate "bt"\n',
+    "drivers/gpu/drm/i915/Kconfig": 'config DRM_I915\n\ttristate "i915"\n\tdepends on PCI\n',
+    "drivers/platform/x86/Kconfig": 'config QUX_USB\n\ttristate "qux"\n\tdepends on USB\n',
+}
+ARCH_ARM = "# Linux/x86 6.18.68 Kernel Configuration\n" + "".join(
+    f"CONFIG_{n}={'y' if n in ('W_PCI_EXTRA', 'BT_HCIBTUSB_MTK', 'JOYSTICK_XPAD_FF') else 'm'}\n"
+    for n in ("HID_X", "I2C_HID_X", "E1000", "W_PCI", "W_PCI_EXTRA", "W_USB", "USB_NET_DRIVERS", "USB_RTL_X",
+              "BT_HCIBTUSB", "BT_HCIBTUSB_MTK", "BT_HCIUART", "JOYSTICK_XPAD", "JOYSTICK_XPAD_FF", "SND_USB_AUDIO",
+              "MAC80211_X", "BT_X", "DRM_I915", "QUX_USB"))
+with tempfile.TemporaryDirectory() as d:
+    fonte = os.path.join(d, "fonte")
+    for rel, texto in KCONFIG_ARM.items():
+        os.makedirs(os.path.dirname(os.path.join(fonte, rel)), exist_ok=True)
+        with open(os.path.join(fonte, rel), "w") as f:
+            f.write(texto)
+    for nome, texto in {"arch.config": ARCH_ARM, "linux-arm64.fragment": "CONFIG_SQUASHFS=y\n"}.items():
+        with open(os.path.join(d, nome), "w") as f:
+            f.write(texto)
+    saida = os.path.join(d, "linux-usb.fragment")
+    p = subprocess.run([sys.executable, SCRIPT, "--alvo", "arm64", "--fonte", fonte,
+                        "--arch-config", os.path.join(d, "arch.config"), "--nosso", os.path.join(d, "linux-arm64.fragment"),
+                        "--saida", saida, "--sem-fechamento"], capture_output=True, text=True)
+    texto = open(saida).read() if os.path.exists(saida) else ""
+    linhas = texto.splitlines()
+    mostra = f"saiu {p.returncode}\n{p.stdout}{p.stderr}\n--- fragmento ---\n{texto}"
+
+    def entra(*nomes):
+        return all(any(l.startswith(f"CONFIG_{n}=") for l in linhas) for n in nomes)
+
+    def fica_fora(*nomes):
+        return not any(l.startswith(tuple(f"CONFIG_{n}=" for n in nomes)) for l in linhas)
+
+    def secao_arm(nome):
+        i = next((n for n, l in enumerate(linhas) if l.startswith(f"# --- {nome} (")), len(linhas))
+        fim = next((n for n in range(i + 1, len(linhas)) if linhas[n].startswith("# ---")), len(linhas))
+        return [l for l in linhas[i + 1:fim] if l.startswith("CONFIG_")]
+
+    confere("arm64: rodou", p.returncode == 0 and texto, mostra)
+    confere("arm64_so_usb: o nucleo do HID entra inteiro (HID_X, m no Arch)", "CONFIG_HID_X=m" in linhas, mostra)
+    confere("arm64_so_usb: Wi-Fi USB (depends on USB) entra; Wi-Fi PCI e a opcao dele nao",
+            "CONFIG_W_USB=m" in linhas and fica_fora("W_PCI", "W_PCI_EXTRA"), mostra)
+    confere("arm64_so_usb: Bluetooth USB entra; o da porta serial (SERIAL_DEV_BUS) nao",
+            "CONFIG_BT_HCIBTUSB=m" in linhas and fica_fora("BT_HCIUART"), mostra)
+    confere("arm64_so_usb: som USB entra", "CONFIG_SND_USB_AUDIO=m" in linhas, mostra)
+    confere("arm64_so_usb: controle USB (USB_ARCH_HAS_HCD) entra", "CONFIG_JOYSTICK_XPAD=m" in linhas, mostra)
+    confere("arm64_so_usb: rede por cabo de PC, video e notebook nao (E1000, DRM_I915, QUX_USB mesmo com USB)",
+            fica_fora("E1000", "DRM_I915", "QUX_USB"), mostra)
+    confere("arm64_so_usb: HID por I2C (drivers/hid/i2c-hid, fora do nucleo do HID) nao", fica_fora("I2C_HID_X"), mostra)
+    confere("arm64_dentro_de_if_usb: opcao sem depends propria dentro de 'if USB_NET_DRIVERS' entra",
+            "CONFIG_USB_RTL_X=m" in linhas and "CONFIG_USB_NET_DRIVERS=m" in linhas, mostra)
+    confere("arm64_opcao_de_driver_usb: o que depende de uma opcao escolhida pelo USB entra (vibracao do xpad, MediaTek)",
+            "CONFIG_JOYSTICK_XPAD_FF=y" in linhas and "CONFIG_BT_HCIBTUSB_MTK=y" in linhas, mostra)
+    confere("arm64: net/mac80211 e net/bluetooth entram inteiros", entra("MAC80211_X", "BT_X"), mostra)
+    confere("arm64: secoes por tipo (Wi-Fi USB e mac80211 na rede, btusb no Bluetooth, xpad nos controles)",
+            "CONFIG_W_USB=m" in secao_arm("rede USB e Wi-Fi USB") and "CONFIG_MAC80211_X=m" in secao_arm("rede USB e Wi-Fi USB")
+            and "CONFIG_BT_HCIBTUSB=m" in secao_arm("Bluetooth") and "CONFIG_JOYSTICK_XPAD=m" in secao_arm("controles")
+            and "CONFIG_SND_USB_AUDIO=m" in secao_arm("som USB"), mostra)
+    confere("arm64: cabecalho com o --alvo arm64 e o linux-arm64.fragment, que manda",
+            any("--alvo arm64" in l for l in linhas[:6]) and any("linux-arm64.fragment" in l for l in linhas[:6]), mostra)
 
 print("gerar-drivers: regras conferidas" if falhas == 0 else f"gerar-drivers: {falhas} falha(s)")
 sys.exit(1 if falhas else 0)

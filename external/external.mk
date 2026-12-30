@@ -10,7 +10,7 @@ LINUX_PRE_BUILD_HOOKS += TOS_LINUX_LOGO
 # ScrapCade: a construção para se uma opção pedida não está na configuração final do núcleo (desenho, decisão 3)
 define TOS_CONFERIR_NUCLEO
 	python3 $(BR2_EXTERNAL_TOS_PATH)/board/common/conferir-nucleo.py --fonte $(LINUX_DIR) \
-		--final $(LINUX_DIR)/.config $(if $(BR2_i386),--arch i686) \
+		--final $(LINUX_DIR)/.config $(if $(BR2_i386),--arch i686) $(if $(BR2_aarch64),--arch arm64) \
 		$(call qstrip,$(BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE)) $(call qstrip,$(BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES))
 endef
 LINUX_POST_CONFIGURE_HOOKS += TOS_CONFERIR_NUCLEO
@@ -28,6 +28,19 @@ define TOS_MARCA_NUCLEO
 	test -s $(TARGET_DIR)/lib/modules/$(LINUX_VERSION_PROBED)/tos-nucleo
 endef
 LINUX_POST_INSTALL_TARGET_HOOKS += TOS_MARCA_NUCLEO
+
+# ScrapCade: as sobreposições que o config.txt do Raspberry usa (o vídeo vc4-kms-v3d do Pi 4 e do Pi 5, e o mapa
+# delas), em images/overlays/. O Buildroot só compila as descrições de placa da receita; o dtbs do núcleo do Raspberry
+# compila também as sobreposições (arch/arm64/boot/dts/overlays).
+ifeq ($(BR2_aarch64),y)
+TOS_SOBREPOSICOES = overlay_map.dtb vc4-kms-v3d-pi4.dtbo vc4-kms-v3d-pi5.dtbo
+define TOS_LINUX_SOBREPOSICOES
+	$(LINUX_MAKE_ENV) $(BR2_MAKE) $(LINUX_MAKE_FLAGS) -C $(LINUX_DIR) dtbs
+	$(foreach f,$(TOS_SOBREPOSICOES),\
+		$(INSTALL) -D -m 0644 $(LINUX_DIR)/arch/arm64/boot/dts/overlays/$(f) $(BINARIES_DIR)/overlays/$(f)$(sep))
+endef
+LINUX_POST_INSTALL_IMAGES_HOOKS += TOS_LINUX_SOBREPOSICOES
+endif
 
 # ScrapCade: firmwares de PC que o linux-firmware publicou depois da versão do Buildroot (20251011), avulsos de uma
 # etiqueta do repositório oficial, pelo espelho do GitLab (o git.kernel.org recusa download automático). O sha256 de
