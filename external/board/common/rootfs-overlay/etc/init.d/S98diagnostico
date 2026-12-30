@@ -18,8 +18,10 @@ trap '' HUP
   aparelho="== aparelho: ${ap:-desconhecido}"
   cpu="== processador: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
   # o diagnostico de outro PC (outra primeira linha, como o formato de antes, ou outro processador) vira o anterior;
-  # o do mesmo PC e regravado, e o anterior fica como esta
-  if [ -f "$D" ] && { [ "$(head -n 1 "$D")" != "$aparelho" ] || ! grep -qxF "$cpu" "$D"; }; then
+  # o do mesmo PC e regravado, e o anterior fica como esta. So vira o anterior um diagnostico inteiro, com a ultima
+  # secao (a dos avisos do kernel): um vazio ou cortado, de quando a energia caiu na gravacao, nao apaga o anterior
+  if grep -q '^== avisos do kernel' "$D" 2>/dev/null &&
+     { [ "$(head -n 1 "$D")" != "$aparelho" ] || ! grep -qxF "$cpu" "$D"; }; then
     mv -f "$D" "${D%.txt}-anterior.txt"
   fi
   {
