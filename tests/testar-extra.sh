@@ -283,22 +283,28 @@ fi
 
 # ---------------------------------------------------------------- "Sistema anterior" com a SCRAPCADE de 1 GB
 # O disco que a atualizacao deixou: a versao nova, com a anterior na SCRAP-DADOS. Pela BIOS antiga, a entrada "Sistema
-# anterior" do menu: o initrd antigo nao acha o sistema anterior na particao e cai no novo, sem os modulos do nucleo
-# antigo; o S02nucleo anota em Registros/nucleo.log e reinicia na entrada normal, e a pagina responde.
+# anterior" do menu: o initrd antigo nao acha o sistema anterior na particao e cai no novo, de outro par de nucleo; a
+# maquina reinicia, a partida seguinte vem pela entrada normal e a pagina responde. Quem reinicia depende da versao
+# anterior: o initrd da v0.25.1 em diante confere o par pela marca do nucleo e reinicia antes do sistema, sem registro;
+# o de antes nao conferia a compilacao do nucleo, e o S02nucleo do sistema novo anota em Registros/nucleo.log e
+# reinicia. As partidas se contam no registro da BIOS: uma linha "Booting from Hard Disk" em cada uma (30/12/2026).
 # O sync antes de ligar: com a copia ainda indo para o disco, a primeira conferencia do espera_menu levou 9 s, e o
 # menu so fica 5 s na tela (23/12/2026).
 if [ -f teste/x-ota.img ]; then
   D=teste/x-anterior.img; cp --sparse=always teste/x-ota.img $D; sync
-  rm -f teste/x-anterior-pagina teste/x-anterior-nucleo.log
+  rm -f teste/x-anterior-pagina teste/x-anterior-nucleo.log teste/anterior-seabios.log
   ( espera_menu; k down down down; sleep 1; foto anterior-menu; k ret   # tos, compat, texto, anterior
     sleep 30; espera_pagina 400 && touch teste/x-anterior-pagina
     curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/nucleo.log)" > teste/x-anterior-nucleo.log
-    foto anterior-fim; echo quit ) | timeout 600 $Q -drive file=$D,format=raw,if=virtio \
+    foto anterior-fim; echo quit ) | timeout 600 $Q $(seabios anterior) -drive file=$D,format=raw,if=virtio \
       -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18082-:8080 > teste/q-anterior.log 2>&1
   pg=nao; [ -f teste/x-anterior-pagina ] && pg=sim
-  log "sistema anterior em 1 GB: pagina $pg, nucleo.log: $(tail -1 teste/x-anterior-nucleo.log | cut -c1-120)"
-  [ $pg = sim ] && grep -q 'voltando para a entrada normal' teste/x-anterior-nucleo.log &&
-    log "sistema anterior em 1 GB: voltou para a normal"
+  np=$(grep -c 'Booting from Hard Disk' teste/anterior-seabios.log 2>/dev/null); np=${np:-0}
+  quem=ninguem; [ $np -ge 2 ] && quem=initrd && grep -q 'voltando para a entrada normal' teste/x-anterior-nucleo.log &&
+    quem=S02nucleo
+  log "sistema anterior em 1 GB: pagina $pg, $np partidas, reiniciou: $quem," \
+      "nucleo.log: $(tail -1 teste/x-anterior-nucleo.log | cut -c1-120)"
+  [ $pg = sim ] && [ $np = 2 ] && log "sistema anterior em 1 GB: voltou para a normal"
 fi
 
 # ---------------------------------------------------------------- pen drive + HD com o ScrapCade instalado: tem que ligar o do PEN
