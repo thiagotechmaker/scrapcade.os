@@ -2,14 +2,14 @@ include $(sort $(wildcard $(BR2_EXTERNAL_TOS_PATH)/package/*/*.mk))
 
 # ScrapCade OS: logo da tela de boot do kernel (no lugar do pinguim), centralizada por fbcon=logo-pos:center
 define TOS_LINUX_LOGO
-	cp $(BR2_EXTERNAL_TOS_PATH)/board/x86_64/logo_scrapcade_clut224.ppm \
+	cp $(BR2_EXTERNAL_TOS_PATH)/board/common/logo_scrapcade_clut224.ppm \
 		$(LINUX_DIR)/drivers/video/logo/logo_linux_clut224.ppm
 endef
 LINUX_PRE_BUILD_HOOKS += TOS_LINUX_LOGO
 
 # ScrapCade: a construção para se uma opção pedida não está na configuração final do núcleo (desenho, decisão 3)
 define TOS_CONFERIR_NUCLEO
-	python3 $(BR2_EXTERNAL_TOS_PATH)/board/x86_64/conferir-nucleo.py --fonte $(LINUX_DIR) \
+	python3 $(BR2_EXTERNAL_TOS_PATH)/board/common/conferir-nucleo.py --fonte $(LINUX_DIR) \
 		--final $(LINUX_DIR)/.config $(if $(BR2_i386),--arch i686) \
 		$(call qstrip,$(BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE)) $(call qstrip,$(BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES))
 endef
@@ -20,7 +20,7 @@ LINUX_POST_CONFIGURE_HOOKS += TOS_CONFERIR_NUCLEO
 LINUX_MAKE_ENV += KBUILD_BUILD_USER=scrapcade KBUILD_BUILD_HOST=scrapcade
 
 # ScrapCade: a marca do núcleo (o UTS_VERSION, o que o uname -v mostra) numa linha em lib/modules/<versão>/tos-nucleo.
-# Quem lê: o confere_par do initrd (board/x86_64/initramfs/atualizacao.sh) e o S02nucleo, que só aceitam o par núcleo
+# Quem lê: o confere_par do initrd (board/common/initramfs/atualizacao.sh) e o S02nucleo, que só aceitam o par núcleo
 # e sistema com a mesma marca, e o tests/conferir-imagem.py, que a compara com o texto da versão no bzImage.
 define TOS_MARCA_NUCLEO
 	sed -n 's/.*UTS_VERSION "\(.*\)"$$/\1/p' $(LINUX_DIR)/include/generated/utsversion.h \
@@ -31,8 +31,8 @@ LINUX_POST_INSTALL_TARGET_HOOKS += TOS_MARCA_NUCLEO
 
 # ScrapCade: firmwares de PC que o linux-firmware publicou depois da versão do Buildroot (20251011), avulsos de uma
 # etiqueta do repositório oficial, pelo espelho do GitLab (o git.kernel.org recusa download automático). O sha256 de
-# cada um fica em board/x86_64/patches/linux-firmware/linux-firmware.hash, e o trecho do WHENCE deles, com as
-# licenças, em board/x86_64/firmware-<etiqueta>.whence. O gancho põe os arquivos na árvore e o trecho no WHENCE; daí
+# cada um fica em board/common/patches/linux-firmware/linux-firmware.hash, e o trecho do WHENCE deles, com as
+# licenças, em board/common/firmware-<etiqueta>.whence. O gancho põe os arquivos na árvore e o trecho no WHENCE; daí
 # o escolher-firmware.py (post-build) os trata como os outros. O WHENCE da etiqueta não é baixado: o check-hash
 # compara pelo nome, e o linux-firmware.hash do Buildroot já tem um WHENCE, o da 20251011.
 TOS_FIRMWARE_ETIQUETA = 20261124
@@ -51,7 +51,7 @@ define TOS_JUNTAR_FIRMWARE
 		fi; \
 		$(INSTALL) -D -m 0644 $(LINUX_FIRMWARE_DL_DIR)/$${f##*/} $(@D)/$$f || exit 1; \
 	done
-	cat $(BR2_EXTERNAL_TOS_PATH)/board/x86_64/firmware-$(TOS_FIRMWARE_ETIQUETA).whence >> $(@D)/WHENCE
+	cat $(BR2_EXTERNAL_TOS_PATH)/board/common/firmware-$(TOS_FIRMWARE_ETIQUETA).whence >> $(@D)/WHENCE
 endef
 LINUX_FIRMWARE_POST_EXTRACT_HOOKS += TOS_JUNTAR_FIRMWARE
 

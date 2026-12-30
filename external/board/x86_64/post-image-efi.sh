@@ -5,33 +5,8 @@ B=$(dirname "$0")
 VER=$(sed -n 's/^VERSION="\{0,1\}\([^"]*\)"\{0,1\}/\1/p' "$TARGET_DIR/etc/os-release")
 echo "ScrapCade $VER" > "$BINARIES_DIR/tos-live"
 
-# initrd: so o busybox e as bibliotecas dele
-I=$BUILD_DIR/tos-initramfs
-rm -rf "$I"
-mkdir -p "$I/bin" "$I/lib" "$I/dev" "$I/proc" "$I/sys"
-ln -s lib "$I/lib64"          # x86_64 procura as bibliotecas em /lib64
-cp "$TARGET_DIR/bin/busybox" "$I/bin/"
-cp -L "$TARGET_DIR/lib/$(cd "$TARGET_DIR/lib" && ls ld-linux*.so.* | head -1)" "$I/lib/"   # 64 bits: ld-linux-x86-64; 32: ld-linux.so.2
-# as bibliotecas que o busybox pede (e as que elas pedem): a lista muda conforme a compilacao (o de 32 bits pede a libtirpc)
-falta="$TARGET_DIR/bin/busybox"
-while [ -n "$falta" ]; do
-  prox=""
-  for f in $falta; do
-    for l in $(readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
-      [ -e "$I/lib/$l" ] && continue
-      o=$(ls "$TARGET_DIR/lib/$l" "$TARGET_DIR/usr/lib/$l" 2>/dev/null | head -1)
-      [ -n "$o" ] || { echo "initrd: falta $l"; exit 1; }
-      cp -L "$o" "$I/lib/"; prox="$prox $I/lib/$l"
-    done
-  done
-  falta=$prox
-done
-ls "$I/lib"
-cp "$B/initramfs/init" "$I/init"
-cp "$B/initramfs/atualizacao.sh" "$I/atualizacao.sh"   # a atualizacao A/B, lida pelo init
-cp "$B/initramfs/logo32.raw" "$B/initramfs/logo16.raw" "$B/initramfs/barra32.raw" "$B/initramfs/barra16.raw" "$I/"   # logo e barra animadas pelo initrd
-chmod 755 "$I/init"
-( cd "$I" && find . | cpio -o -H newc --quiet | gzip -9 ) > "$BINARIES_DIR/tos-initrd.gz"
+# initrd: so o busybox e as bibliotecas dele, montado pelo script comum de PC e ARM
+sh "$B/../common/montar-initrd.sh" "$TARGET_DIR" "$BINARIES_DIR/tos-initrd.gz"
 
 # Correcoes do processador na frente do initrd, num cpio sem compressao com os nomes que o nucleo procura: ele as
 # aplica no comeco do boot (o carregamento tardio esta desligado no nucleo). Intel: as do pacote intel-microcode (a
@@ -119,4 +94,4 @@ else
 fi
 # ScrapCade: o sistema cabe na particao de 2 GB junto com a versao anterior (ate 950000000 bytes); se passar, a
 # construcao para aqui
-sh "$B/conferir-tamanho.sh" "$U"
+sh "$B/../common/conferir-tamanho.sh" "$U"

@@ -6,7 +6,7 @@
 # SCRAP-DADOS ($RAIZ/dados) so se existir
 # $RAIZ/tem-dados; sync e sleep voltam na hora. Cada arquivo do pen drive tem uma palavra, para conferir as trocas.
 cd "$(dirname "$0")/.." || exit 1
-ATU=$PWD/external/board/x86_64/initramfs/atualizacao.sh
+ATU=$PWD/external/board/common/initramfs/atualizacao.sh
 S02=$PWD/external/board/common/rootfs-overlay/etc/init.d/S02nucleo
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 F=$T/falsos; mkdir -p "$F"

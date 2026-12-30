@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Confere o external/board/x86_64/escolher-firmware.py numa arvore falsa do linux-firmware: o que os drivers pedem,
+# Confere o external/board/common/escolher-firmware.py numa arvore falsa do linux-firmware: o que os drivers pedem,
 # os atalhos do WHENCE, a versao mais nova do iwlwifi, a lista de fora, as licencas e a limpeza da pasta de firmware.
 # Confere tambem o tests/conferir-firmware.py na pasta que ele deixa, e que cada firmware avulso do external.mk tem o
 # trecho do WHENCE e o sha256.
@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True   # importar o script nao deixa __pycache__ no repositorio
 RAIZ = Path(__file__).resolve().parent.parent
-SCRIPT = RAIZ / "external" / "board" / "x86_64" / "escolher-firmware.py"
+SCRIPT = RAIZ / "external" / "board" / "common" / "escolher-firmware.py"
 CONFERIR = RAIZ / "tests" / "conferir-firmware.py"
 falhas = 0
 
@@ -311,8 +311,8 @@ etiqueta = re.search(r"^TOS_FIRMWARE_ETIQUETA = (\d{8})$", mk, re.M)
 bloco = re.search(r"^TOS_FIRMWARE_AVULSO = ((?:[^\n]*\\\n)*[^\n]*)$", mk, re.M)
 avulsos = set(bloco.group(1).replace("\\\n", " ").split()) if bloco else set()
 nomes = sorted(posixpath.basename(a) for a in avulsos)
-trecho = RAIZ / "external" / "board" / "x86_64" / f"firmware-{etiqueta.group(1) if etiqueta else ''}.whence"
-hashes = RAIZ / "external" / "board" / "x86_64" / "patches" / "linux-firmware" / "linux-firmware.hash"
+trecho = RAIZ / "external" / "board" / "common" / f"firmware-{etiqueta.group(1) if etiqueta else ''}.whence"
+hashes = RAIZ / "external" / "board" / "common" / "patches" / "linux-firmware" / "linux-firmware.hash"
 juntos = bool(etiqueta and avulsos) and trecho.exists() and hashes.exists()
 caso("avulsos: a etiqueta e a lista no external.mk, o trecho do WHENCE e o .hash", juntos,
      f"(etiqueta {etiqueta and etiqueta.group(1)}, avulsos {sorted(avulsos)}, trecho {trecho.exists()}, hash {hashes.exists()})")

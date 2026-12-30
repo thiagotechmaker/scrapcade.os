@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# A retirada das ferramentas de compilar (external/board/x86_64/tirar-ferramentas.py, chamado pelo post-build.sh) numa
+# A retirada das ferramentas de compilar (external/board/common/tirar-ferramentas.py, chamado pelo post-build.sh) numa
 # pasta de sistema falsa, sem QEMU, no PC que compila e no CI: python3 tests/teste-ferramentas.py
 # Os ELF falsos comecam com a marca do ELF e dizem o que pedem, uma linha "NEEDED <biblioteca>" cada; um readelf falso
 # no comeco do PATH imprime essas linhas como o readelf -d.
 import os, subprocess, sys, tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-TIRAR = os.path.join(AQUI, "..", "external", "board", "x86_64", "tirar-ferramentas.py")
+TIRAR = os.path.join(AQUI, "..", "external", "board", "common", "tirar-ferramentas.py")
 MIB = 1048576
 falhas = 0
 

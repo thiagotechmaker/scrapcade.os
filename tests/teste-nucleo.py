@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# Confere o external/board/x86_64/conferir-nucleo.py com um Kconfig falso: opcao presente, m que ficou y, y que ficou
+# Confere o external/board/common/conferir-nucleo.py com um Kconfig falso: opcao presente, m que ficou y, y que ficou
 # m, dependencia faltando (no depends on e num if), opcao que nao existe (nem a citada so no texto de ajuda),
 # desligada que ficou ligada, desligada que nao existe mais, opcao so de 64 bits na de 32 e o arquivo de depois mandando.
 #   python3 tests/teste-nucleo.py
 import os, subprocess, sys, tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(AQUI, "..", "external", "board", "x86_64", "conferir-nucleo.py")
+SCRIPT = os.path.join(AQUI, "..", "external", "board", "common", "conferir-nucleo.py")
 KCONFIG = """config A
 	tristate "a"
 	help

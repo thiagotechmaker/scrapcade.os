@@ -8,7 +8,7 @@ import argparse, importlib.util, os, sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True   # importar o escolher-firmware.py nao deixa __pycache__ no repositorio
-BOARD = Path(__file__).resolve().parent.parent / "external" / "board" / "x86_64"
+BOARD = Path(__file__).resolve().parent.parent / "external" / "board" / "common"
 
 
 def escolher_firmware():

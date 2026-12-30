@@ -1,9 +1,9 @@
 #!/bin/sh
-# O limite de tamanho do sistema (external/board/x86_64/conferir-tamanho.sh), sem QEMU, no PC que compila e no CI:
+# O limite de tamanho do sistema (external/board/common/conferir-tamanho.sh), sem QEMU, no PC que compila e no CI:
 # sh tests/teste-tamanho.sh. Cada caso monta uma pasta como a images/atualizacao com arquivos esparsos (truncate), que
 # tem o tamanho pedido sem ocupar o disco.
 cd "$(dirname "$0")/.." || exit 1
-C=$PWD/external/board/x86_64/conferir-tamanho.sh
+C=$PWD/external/board/common/conferir-tamanho.sh
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 pasta() {   # pasta <arquivo=bytes>...: pasta nova com cada arquivo do tamanho dado
   P=$(mktemp -d "$T/pasta.XXXXXX")

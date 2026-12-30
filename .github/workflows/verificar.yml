@@ -15,12 +15,12 @@ jobs:
       - name: Sintaxe dos scripts
         run: |
           falhou=0
-          for f in build-*.sh tests/*.sh external/board/x86_64/*.sh external/board/x86_64/initramfs/init \
-                   external/board/x86_64/initramfs/atualizacao.sh \
+          for f in build-*.sh tests/*.sh external/board/*/*.sh external/board/common/initramfs/init \
+                   external/board/common/initramfs/atualizacao.sh \
                    external/package/scrapcade/S99scrapcade $(grep -rlE '^#!/bin/(ba)?sh' external/board/common/rootfs-overlay); do
             if head -1 "$f" | grep -q bash; then bash -n "$f"; else sh -n "$f"; fi || { echo "::error file=$f::erro de sintaxe"; falhou=1; }
           done
-          for f in tests/*.py external/board/x86_64/*.py scripts/*.py; do
+          for f in tests/*.py external/board/*/*.py scripts/*.py; do
             [ -e "$f" ] || continue
             python3 -m py_compile "$f" || { echo "::error file=$f::erro de sintaxe"; falhou=1; }
           done
