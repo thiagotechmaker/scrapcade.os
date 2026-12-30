@@ -37,14 +37,25 @@ chmod 755 "$I/init"
 # aplica no comeco do boot (o carregamento tardio esta desligado no nucleo). Intel: as do pacote intel-microcode (a
 # pasta da versao em uso; images/intel-ucode guarda arquivos de versoes antigas), menos os modelos so de servidor de
 # microcodigo-fora.txt. AMD: as do linux-firmware. As licencas vao para o sistema no post-build.sh.
+# Na versao de 32 bits, so as ate 2015 (os processadores mais novos ligam a de 64 bits): Intel da familia 0f e da 06
+# abaixo do modelo 4e (o nome do arquivo e FF-MM-SS, em hexadecimal); AMD ate a familia 16h.
 UC=$BUILD_DIR/tos-microcodigo
 rm -rf "$UC" "$UC.cpio"; mkdir -p "$UC/kernel/x86/microcode"
 fora=" $(sed 's/#.*//' "$B/microcodigo-fora.txt" | awk 'NF {printf "%s ", $1}')"
+if grep -q "^BR2_i386=y" "$BR2_CONFIG"; then v32=1; else v32=; fi
 for f in "$(ls -d "$BUILD_DIR"/intel-microcode-* | tail -1)"/intel-ucode/*; do
   n=$(basename "$f"); case "$fora" in *" ${n%-*} "*) continue ;; esac
+  if [ -n "$v32" ]; then
+    case "$n" in 0f-*|06-[0123]?-*|06-4[0123456789abcd]-*) ;; *) continue ;; esac
+  fi
   cat "$f"
 done > "$UC/kernel/x86/microcode/GenuineIntel.bin"
-cat "$(ls -d "$BUILD_DIR"/linux-firmware-* | tail -1)"/amd-ucode/microcode_amd*.bin > "$UC/kernel/x86/microcode/AuthenticAMD.bin"
+AU=$(ls -d "$BUILD_DIR"/linux-firmware-* | tail -1)/amd-ucode
+if [ -n "$v32" ]; then
+  cat "$AU/microcode_amd.bin" "$AU/microcode_amd_fam15h.bin" "$AU/microcode_amd_fam16h.bin"
+else
+  cat "$AU"/microcode_amd*.bin
+fi > "$UC/kernel/x86/microcode/AuthenticAMD.bin"
 ( cd "$UC" && find kernel | LC_ALL=C sort | cpio -o -H newc --quiet -R 0:0 --reproducible ) > "$UC.cpio"
 cat "$UC.cpio" "$BINARIES_DIR/tos-initrd.gz" > "$BINARIES_DIR/tos-initrd.gz.novo"
 mv "$BINARIES_DIR/tos-initrd.gz.novo" "$BINARIES_DIR/tos-initrd.gz"
