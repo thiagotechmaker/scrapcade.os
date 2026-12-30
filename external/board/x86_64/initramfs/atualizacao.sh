@@ -1,7 +1,7 @@
 # ScrapCade: a atualizacao A/B no initrd. O init le este arquivo no comeco e usa tres funcoes:
 #   conta_tentativa  versao nova ainda em teste: conta as partidas; na terceira sem chegar ao ScrapCade, volta
 #   volta_anterior   poe de volta a versao anterior, no arranjo que estiver no pen drive, e reinicia
-#   confere_par      logo depois de montar o /lower: o sistema tem os modulos do nucleo que ligou?
+#   confere_par      logo depois de montar o /lower: o sistema tem os modulos do nucleo que ligou, da mesma compilacao?
 # Todo caminho comeca com $TOS_RAIZ, vazio no initrd de verdade (tests/teste-par.sh usa uma raiz falsa).
 
 volta_dos_dados() {   # pen drive de 1 GB, ja trocado: a anterior esta na SCRAP-DADOS; devolve 1 se nao der
@@ -70,7 +70,8 @@ conta_tentativa() {   # usa o SIS que o init escolheu (tos.sistema= no menu de b
 confere_par() {   # usa o SIS que o init montou em /lower
   local v
   v=$(uname -r)
-  [ -d "$TOS_RAIZ/lower/lib/modules/$v" ] && return 0
+  # par certo: os modulos deste nucleo, da mesma compilacao (a marca que a construcao grava igual ao uname -v)
+  [ "$(cat "$TOS_RAIZ/lower/lib/modules/$v/tos-nucleo" 2>/dev/null)" = "$(uname -v)" ] && return 0
   # entrada "Sistema anterior" com um nucleo de outro par: reinicia, e a partida seguinte vem pela entrada normal
   grep -q "tos.sistema=" "$TOS_RAIZ/proc/cmdline" && { reboot -f; return 1; }
   if [ -f "$TOS_RAIZ/boot/boot/tos-testando" ]; then

@@ -1,14 +1,20 @@
 #!/bin/sh
-# ScrapCade: o sistema precisa dos modulos do nucleo que ligou. Quem entra pelo initrd antigo (sem a conferencia do
-# par) com um nucleo de outra versao chega aqui sem eles: anota em SCRAP-DADOS/system/logs/nucleo.log e, se veio
-# pela entrada "Sistema anterior" do menu de boot (tos.sistema=), reinicia para a entrada normal.
+# ScrapCade: o sistema precisa dos modulos do nucleo que ligou, da mesma compilacao (lib/modules/<versao>/tos-nucleo,
+# a marca que a construcao grava, igual ao uname -v). Quem entra pelo initrd antigo (sem a conferencia do par) com um
+# nucleo de outra versao ou de outra compilacao chega aqui sem eles: anota em SCRAP-DADOS/system/logs/nucleo.log e,
+# se veio pela entrada "Sistema anterior" do menu de boot (tos.sistema=), reinicia para a entrada normal.
 [ "$1" = start ] || exit 0
 R=${TOS_RAIZ:-}
 v=$(uname -r)
-[ -d "$R/lib/modules/$v" ] && exit 0
+if [ -d "$R/lib/modules/$v" ]; then
+  [ "$(cat "$R/lib/modules/$v/tos-nucleo" 2>/dev/null)" = "$(uname -v)" ] && exit 0
+  motivo="os modulos do sistema sao de outra compilacao do nucleo"
+else
+  motivo="o sistema nao tem os modulos dele"
+fi
 L="$R/userdata/system/logs/nucleo.log"
 mkdir -p "${L%/*}"
-linha="$(date '+%d/%m/%Y %H:%M') nucleo $v: o sistema nao tem os modulos dele"
+linha="$(date '+%d/%m/%Y %H:%M') nucleo $v: $motivo"
 grep -q "tos.sistema=" "$R/proc/cmdline" || { echo "$linha" >> "$L"; exit 0; }
 echo "$linha; voltando para a entrada normal" >> "$L"
 sync
