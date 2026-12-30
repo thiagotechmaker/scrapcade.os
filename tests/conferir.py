@@ -65,6 +65,8 @@ ESPERADO = [
     (r"cobertura: nenhuma piorou", "nenhuma medida de cobertura piorou"),
     (r"firmware: nenhum fora da lista, licencas presentes", "firmwares só do WHENCE, com as licenças"),
     (r"initrd: microcodigo intel", "microcódigo Intel e AMD na frente do initrd, sem servidor"),
+    (r"imagem: hid2hci, nucleo de scrapcade@scrapcade e marca do nucleo certos",
+     "a imagem tem o hid2hci e a regra da Dell, e o núcleo tem o nome do ScrapCade e a mesma marca do sistema"),
     (r"telas: (\d+) de \1\b", "o menu em todas as placas de video virtuais"),
 ]
 
