@@ -108,6 +108,9 @@ tee -a $R < teste/firmware-32.txt
 /usr/bin/python3 "$TOS/tests/conferir-initrd.py" "$TOS/output/i686/images/atualizacao/initrd-32.gz" \
   --fora "$TOS/external/board/x86_64/microcodigo-fora.txt" --alvo "$TOS/output/i686/target" > teste/initrd-32.txt 2>&1 || falhas=$((falhas+1))
 tee -a $R < teste/initrd-32.txt
+# o hid2hci e a regra da Dell, o nucleo compilado como scrapcade@scrapcade e a marca dele no sistema
+/usr/bin/python3 "$TOS/tests/conferir-imagem.py" "$TOS/output/i686" > teste/imagem-32.txt 2>&1 || falhas=$((falhas+1))
+tee -a $R < teste/imagem-32.txt
 if [ $falhas -eq 0 ]; then
   cat $I/atualizacao/BUILD_ID > teste/aprovado-32
   echo "APROVADO 32 bits: compilacao $(cat teste/aprovado-32)"

@@ -37,6 +37,7 @@ jobs:
           python3 tests/teste-diagnostico.py
           python3 tests/teste-firmware.py
           python3 tests/teste-initrd.py
+          python3 tests/teste-imagem.py
           sh tests/teste-tos-video.sh
           sh tests/teste-rpcs3.sh
           sh tests/teste-som.sh
