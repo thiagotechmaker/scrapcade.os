@@ -1,0 +1,47 @@
+#!/bin/sh
+# ScrapCade (ARM): o relogio nunca volta para tras. O Pi 4 nao tem relogio com bateria, e o Pi 5 so tem com a bateria
+# comprada a parte: sem internet, a data ficaria em 1970, e o HTTPS (atualizacao, capas) recusaria os certificados.
+# Ao ligar, se a data for anterior a ultima hora gravada (ou a da compilacao), volta para ela. De hora em hora e ao
+# desligar, grava a hora em /userdata/system/hora.txt. Roda depois do S00dados (a SCRAP-DADOS montada) e antes da rede;
+# com a internet, o chrony acerta o resto.
+# Todo caminho comeca com $TOS_RAIZ, vazio no sistema de verdade (tests/teste-relogio.sh usa uma raiz falsa).
+HORA=$TOS_RAIZ/userdata/system/hora.txt
+COMPILACAO=$TOS_RAIZ/usr/share/tos/hora-da-compilacao
+PID=$TOS_RAIZ/tmp/tos-relogio.pid
+
+numero() {   # numero <arquivo>: o numero gravado nele; sem o arquivo, ou se nao for numero, 0
+  local n
+  n=$(cat "$1" 2>/dev/null)
+  case "$n" in ''|*[!0-9]*) echo 0 ;; *) echo "$n" ;; esac
+}
+
+grava() {   # escreve ao lado e troca de nome: faltando luz no meio, fica a hora anterior
+  date +%s > "$HORA.novo" 2>/dev/null && mv -f "$HORA.novo" "$HORA"
+}
+
+de_hora_em_hora() {   # o stop termina com SIGTERM, e a espera vai junto
+  trap 'kill $espera 2>/dev/null; exit 0' TERM
+  while :; do
+    sleep 3600 & espera=$!
+    wait $espera
+    grava
+  done
+}
+
+case "$1" in
+  start)
+    agora=$(date +%s)
+    alvo=$(numero "$HORA")
+    c=$(numero "$COMPILACAO")
+    [ "$c" -gt "$alvo" ] && alvo=$c
+    [ "$agora" -lt "$alvo" ] 2>/dev/null && date -s "@$alvo" > /dev/null 2>&1
+    de_hora_em_hora > /dev/null 2>&1 &
+    echo $! > "$PID"
+    ;;
+  stop)
+    [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null
+    rm -f "$PID"
+    grava
+    ;;
+esac
+exit 0

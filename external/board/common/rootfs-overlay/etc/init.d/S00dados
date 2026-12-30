@@ -6,33 +6,9 @@
 # (sempre termina com sucesso: "criar" acaba num msg e o resultado dele decide se a particao ficou pronta)
 msg() { echo "$1" >&2; grep -q "loglevel=7" /proc/cmdline && echo "$1" > /dev/console; return 0; }
 
-# SCRAP-DADOS; os pen drives gravados antes da troca de nome usam TOS-DADOS e continuam valendo
-dados() { blkid | sed -n 's/^\([^:]*\):.*LABEL="\(SCRAP-DADOS\|TOS-DADOS\)".*/\1/p' | head -1; }
-
-criar() {
-  boot=$(cat /run-tos-boot 2>/dev/null)
-  case "$boot" in /dev/sr*|"") return 1 ;; esac            # DVD ou .iso: nao da para criar
-  part=${boot##*/}
-  [ -e /sys/class/block/$part/partition ] || return 1      # .iso gravado direto: sem tabela de particoes
-  disco=$(basename "$(readlink -f /sys/class/block/$part/..)")
-  dev=/dev/$disco
-  grep -q " /boot vfat" /proc/mounts || return 1           # o .iso (iso9660) nao ganha particao
-  tipo=$(sfdisk -d "$dev" 2>/dev/null | sed -n 's/^label: *//p')
-  # GPT gravado num disco maior: leva a copia da tabela para o fim do disco de verdade
-  [ "$tipo" = gpt ] && sfdisk --relocate gpt-bak-std "$dev" >/dev/null 2>&1
-  livre=$(sfdisk -F "$dev" 2>/dev/null | sed -n 's/.* \([0-9]*\) bytes.*/\1/p' | head -1)
-  [ -n "$livre" ] && [ "$livre" -gt 1073741824 ] || return 1   # menos de 1 GB livre: deixa quieto
-  msg "ScrapCade: criando a particao de dados (SCRAP-DADOS) no espaco livre do disco..."
-  if [ "$tipo" = gpt ]; then novotipo=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7; else novotipo=7; fi
-  echo ",,$novotipo" | sfdisk --append --no-reread "$dev" >/dev/null 2>&1 || return 1
-  n=$(sfdisk -l "$dev" 2>/dev/null | grep -c "^$dev")
-  partx -a --nr "$n" "$dev" 2>/dev/null || partx -u "$dev" 2>/dev/null || true
-  sleep 1
-  case "$disco" in nvme*|mmcblk*|loop*) novo=${dev}p$n ;; *) novo=$dev$n ;; esac
-  [ -b "$novo" ] || return 1
-  mkfs.exfat -L SCRAP-DADOS "$novo" >/dev/null 2>&1 || return 1
-  msg "ScrapCade: particao de dados pronta."
-}
+# a escolha da SCRAP-DADOS (dados: no cartao do ARM, so a do disco do sistema) e a criacao dela no primeiro boot
+# (criar)
+. /usr/share/tos/dados.sh
 
 case "$1" in
   start)
