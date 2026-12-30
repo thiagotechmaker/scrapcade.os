@@ -6,6 +6,21 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 
 ## [Unreleased]
 
+## [0.25.1-beta] - 2026-12-30
+
+### Corrigido
+- Bluetooth que liga como teclado e mouse, como o de alguns notebooks Dell antigos: o sistema agora leva o hid2hci do BlueZ, que passa o aparelho para o modo Bluetooth. Sem teste num notebook desses.
+- A pasta de saves entra no Syncthing: a espera que a cadastra morria quando o boot soltava a tela (o mesmo defeito que deixava o diagnóstico incompleto até a v0.25.0).
+- Atualização: o núcleo e o sistema passam a ser conferidos pela marca da compilação do núcleo (a que o `uname -v` mostra), e não só pela versão dele. Com o mesmo núcleo 6.18.70, um sistema com os módulos de outra compilação também conta como par errado, e a versão nova em teste volta sozinha para a anterior.
+- Com as receitas de som do ALSA (UCM), como nos notebooks com som SOF, o HDMI também fica abaixo do alto-falante e do fone. Quando é a única saída, continua funcionando.
+- O diagnostico.txt não acusa mais à toa os firmwares que o driver só tenta antes do que a imagem tem, como as versões mais novas do Wi-Fi 7 Intel.
+- PS3: com a SCRAP-DADOS cheia, trocar entre Vulkan e OpenGL podia deixar o config.yml do RPCS3 cortado. Agora ele fica como estava.
+
+### Mudado
+- O diagnostico.txt começa pela linha do aparelho (fabricante, modelo e placa-mãe), e o diagnóstico de outro PC fica guardado em diagnostico-anterior.txt, na mesma pasta: quem testa em dois PCs leva os dois.
+- Versão de 32 bits: o initrd leva só as correções de microcódigo até 2015 (os processadores mais novos ligam a versão de 64 bits) e cai de 11,3 MB para 2,7 MB.
+- O núcleo se apresenta como compilado por scrapcade@scrapcade (no /proc/version e na primeira linha das mensagens do núcleo), e não com o nome de quem compilou e do PC dele.
+
 ## [0.25.0-beta] - 2026-12-24
 
 ### Adicionado
