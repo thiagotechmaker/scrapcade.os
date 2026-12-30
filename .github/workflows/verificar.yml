@@ -42,6 +42,7 @@ jobs:
           sh tests/teste-tos-video.sh
           sh tests/teste-rpcs3.sh
           sh tests/teste-som.sh
+          python3 tests/teste-saida-hdmi.py
           sh tests/teste-tamanho.sh
           python3 tests/teste-ferramentas.py
 
