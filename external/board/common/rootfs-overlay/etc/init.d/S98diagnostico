@@ -67,7 +67,14 @@ trap '' HUP
     uc=$(dmesg | grep -i 'microcode' | head -5)
     echo "${uc:-nenhuma linha do nucleo}"
     echo "== firmwares que faltaram"
-    fw=$(dmesg | sed -n 's/.*Direct firmware load for \([^ ]*\) failed.*/\1/p' | sort -u)
+    # o driver tenta versoes mais novas que a da imagem antes da que tem (iwlwifi ...-c101.ucode antes do -101.ucode):
+    # so entra a tentativa sem nenhum arquivo da mesma familia na pasta dela. Familia: o nome sem a compressao do fim
+    # (.zst ou .xz) e sem o -N ou -cN antes da extensao
+    fam() { sed -E 's/\.(zst|xz)$//; s/-c?[0-9]+(\.[^./]*)$/\1/'; }
+    fw=$(dmesg | sed -n 's/.*Direct firmware load for \([^ ]*\) failed.*/\1/p' | sort -u | while read -r n; do
+      p=/lib/firmware/$n
+      ls "${p%/*}" 2>/dev/null | fam | grep -qxF "$(echo "${n##*/}" | fam)" || echo "$n"
+    done)
     echo "${fw:-nenhum}"
     echo "== avisos do kernel"
     dmesg | grep -iE "firmware|fail|error|wlan|wifi|eth|r8169|iwl|brcm|ath|rtw|radeon|i915|nouveau|drm" | tail -60
