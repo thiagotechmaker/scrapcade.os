@@ -9,7 +9,7 @@ Até a v0.19.0-beta as versões eram publicadas com a data e a hora da compilaç
 ## [0.25.1-beta] - 2026-12-30
 
 ### Corrigido
-- Bluetooth que liga como teclado e mouse, como o de alguns notebooks Dell antigos: o sistema agora leva o hid2hci do BlueZ, que passa o aparelho para o modo Bluetooth. Sem teste num notebook desses.
+- Bluetooth que liga como teclado e mouse, como o de alguns notebooks Dell antigos: o sistema agora leva o hid2hci do BlueZ, que passa o aparelho para o modo Bluetooth. Testado num notebook de verdade, também depois de suspender.
 - A pasta de saves entra no Syncthing: a espera que a cadastra morria quando o boot soltava a tela (o mesmo defeito que deixava o diagnóstico incompleto até a v0.25.0).
 - Atualização: o núcleo e o sistema passam a ser conferidos pela marca da compilação do núcleo (a que o `uname -v` mostra), e não só pela versão dele. Com o mesmo núcleo 6.18.70, um sistema com os módulos de outra compilação também conta como par errado, e a versão nova em teste volta sozinha para a anterior.
 - Com as receitas de som do ALSA (UCM), como nos notebooks com som SOF, o HDMI também fica abaixo do alto-falante e do fone. Quando é a única saída, continua funcionando.
