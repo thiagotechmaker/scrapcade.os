@@ -1,6 +1,7 @@
 #!/bin/sh
 # ScrapCade: resumo do hardware e da rede a cada boot, em SCRAP-DADOS/system/logs/diagnostico.txt
-# (ajuda a descobrir driver que falta: o usuario copia o arquivo para o PC ou baixa pela pagina, em Registros)
+# (ajuda a descobrir driver que falta: o usuario copia o arquivo para o PC ou baixa pela pagina, em Registros).
+# A primeira linha diz o aparelho; o diagnostico de outro PC vira o diagnostico-anterior.txt, na mesma pasta.
 [ "$1" = start ] || exit 0
 # o tos-rcs segura o tty1: quando ele termina, o nucleo manda SIGHUP ao grupo, e a espera morria junto. O SIGHUP
 # fica ignorado antes de o subshell nascer (com o trap dentro dele, o SIGHUP chegava antes, com o PC ocupado no boot)
@@ -8,9 +9,23 @@ trap '' HUP
 (
   sleep 15
   D=/userdata/system/logs/diagnostico.txt
+  # o aparelho, como a placa mae conta: cada campo sem os espacos do fim; campo vazio ou que falta sai da linha
+  dmi() { sed 's/ *$//' "/sys/class/dmi/id/$1" 2>/dev/null; }
+  junta() { _j=; for _c in "$@"; do [ -z "$_c" ] || _j="${_j:+$_j }$_c"; done; echo "$_j"; }
+  ap=$(junta "$(dmi sys_vendor)" "$(dmi product_name)")
+  pl=$(junta "$(dmi board_vendor)" "$(dmi board_name)")
+  [ -z "$pl" ] || ap=$(junta "$ap" "(placa: $pl)")
+  aparelho="== aparelho: ${ap:-desconhecido}"
+  cpu="== processador: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+  # o diagnostico de outro PC (outra primeira linha, como o formato de antes, ou outro processador) vira o anterior;
+  # o do mesmo PC e regravado, e o anterior fica como esta
+  if [ -f "$D" ] && { [ "$(head -n 1 "$D")" != "$aparelho" ] || ! grep -qxF "$cpu" "$D"; }; then
+    mv -f "$D" "${D%.txt}-anterior.txt"
+  fi
   {
+    echo "$aparelho"
     echo "== ScrapCade $(sed -n 's/^VERSION=//p' /etc/os-release)  $(date)"
-    echo "== processador: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+    echo "$cpu"
     echo "== memoria: $(grep MemTotal /proc/meminfo)"
     echo "== nucleo: $(uname -r), modulos: $([ -d /lib/modules/$(uname -r) ] && echo sim || echo nao)"
     /usr/bin/tos-tela descrever
