@@ -1,5 +1,5 @@
 # Medidas do tests/cobertura.py na versao publicada; a bateria reprova se uma delas piorar.
-# Medido na v0.25.0-beta (compilacao 202612241026).
+# Medido na v0.25.1-beta (compilacao 202612292345).
 x86_64 rede por cabo sem driver=0.6
 x86_64 wi-fi que nao funciona=0.6
 x86_64 video com vulkan=42.3
