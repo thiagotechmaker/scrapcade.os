@@ -2,14 +2,7 @@
 
 O que já entrou está no [CHANGELOG](../CHANGELOG.md). Aqui fica o que vem pela frente, na ordem combinada. Cada versão só é publicada depois de passar na bateria automática (`tests/testar.sh`).
 
-## v0.25.0-beta (próxima): drivers do PC
-
-- Núcleo 6.18 com os drivers de rede por cabo, Wi-Fi (inclusive os adaptadores USB), som, controles e o SSD dos notebooks Intel com VMD.
-- Os firmwares que os drivers pedem, inclusive os da NVIDIA (3D da GTX 900 em diante).
-- Vulkan da AMD e da NVIDIA, e o Xbox e o PS3 desenhados pela placa de vídeo.
-- Teste no PC de quem compila, por pen drive, antes de publicar.
-
-## v0.26.0-beta: versão ARM
+## v0.26.0-beta (próxima): versão ARM
 
 - Um sistema só para ARM de 64 bits, testado no Raspberry Pi 5.
 
