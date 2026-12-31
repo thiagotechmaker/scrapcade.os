@@ -2,10 +2,20 @@
 # ScrapCade OS: botao de energia e tampa do notebook (chamado pelo acpid).
 #   energia: com o ScrapCade na tela, ele mostra o menu (Suspender, Reiniciar, Desligar); jogando, suspende.
 #   tampa:   fechada, suspende (abre e continua de onde estava).
+#   No ARM o Raspberry nao suspende: jogando, o botao fecha o jogo (como o Select + Start) e o menu volta; so com o
+#   menu, ele mostra as opcoes de energia (Reiniciar, Desligar); sem os dois (ligando, ou entre um e outro), nada.
 T=/tmp/tos-botao-energia.ultimo
 agora=$(cut -d. -f1 /proc/uptime)
 [ -f $T ] && [ $((agora - $(cat $T))) -lt 3 ] && exit 0   # o acpid repete o evento: um por vez
 echo $agora > $T
+if grep -qs '^CPU part' /proc/cpuinfo; then
+  if [ "$1" = energia ]; then
+    if pidof scrapcade >/dev/null; then kill -USR1 $(pidof scrapcade)
+    elif j=$(pgrep -o -f /usr/bin/tos-jogar); then exec /usr/bin/tos-sair-combo --fechar "$j"
+    fi
+  fi
+  exit 0
+fi
 case "$1" in
   tampa)
     grep -qs closed /proc/acpi/button/lid/*/state && exec /usr/bin/tos-suspender

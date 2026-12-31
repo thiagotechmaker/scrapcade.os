@@ -5100,6 +5100,31 @@ static void aplicarDisco(const Leitor::Estado &e) {
             campo(e.info.codigo).c_str(), campo(e.info.nome).c_str());
 }
 
+// No ARM, numa tela acima de 1080p (TV 4K), o menu e os jogos ficam no maior modo ate 1920x1080, o mais perto de 60 Hz,
+// e a TV amplia: 4K tem quatro vezes mais pontos para o video do Pi desenhar. Numa tela de ate 1080p, ou sem nenhum
+// modo ate la, fica o modo do monitor (SDL_WINDOW_FULLSCREEN_DESKTOP, como no PC). O tos-jogar le o modo em /tmp/tos-modo
+static Uint32 modoDaTela(SDL_DisplayMode *modo) {
+    unlink("/tmp/tos-modo");
+    SDL_DisplayMode atual;
+    if (!aparelho.arm || SDL_GetDesktopDisplayMode(0, &atual) != 0 || (atual.w <= 1920 && atual.h <= 1080))
+        return SDL_WINDOW_FULLSCREEN_DESKTOP;
+    std::vector<SDL_DisplayMode> sdl;
+    std::vector<Aparelho::Modo> modos;
+    for (int k = 0, n = SDL_GetNumDisplayModes(0); k < n; k++) {
+        SDL_DisplayMode m;
+        if (SDL_GetDisplayMode(0, k, &m) != 0) continue;
+        sdl.push_back(m);
+        modos.push_back({m.w, m.h, double(m.refresh_rate)});
+    }
+    int k = Aparelho::escolherModo(modos);
+    if (k < 0) return SDL_WINDOW_FULLSCREEN_DESKTOP;
+    *modo = sdl[k];
+    std::ofstream("/tmp/tos-modo") << modo->w << " " << modo->h << "\n";
+    fprintf(stderr, "scrapcade: tela de %dx%d: o menu e os jogos em %dx%d a %d Hz\n", atual.w, atual.h, modo->w, modo->h,
+            modo->refresh_rate);
+    return SDL_WINDOW_FULLSCREEN;
+}
+
 int main() {
     if (getenv("ROMS_DIR")) ROMS = getenv("ROMS_DIR");
     if (getenv("SCRAPCADE_DATA")) DATA = getenv("SCRAPCADE_DATA");
@@ -5126,9 +5151,13 @@ int main() {
     }
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
     TTF_Init();
-    SDL_Window *win = SDL_CreateWindow("ScrapCade", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 0, 0,
-                                       SDL_WINDOW_FULLSCREEN_DESKTOP);
+    aparelho = Aparelho::ler();   // PC ou ARM, modelo e processador: uma vez, ao abrir (antes da janela: o modo dela)
+    SDL_DisplayMode modo{};       // no PC e numa tela de ate 1080p, 0x0: a janela fica do tamanho da tela
+    Uint32 tela = modoDaTela(&modo);
+    SDL_Window *win = SDL_CreateWindow("ScrapCade", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, modo.w, modo.h,
+                                       tela);
     if (!win) { fprintf(stderr, "scrapcade: janela: %s\n", SDL_GetError()); return 1; }
+    if (tela == SDL_WINDOW_FULLSCREEN) SDL_SetWindowDisplayMode(win, &modo);
     G.r = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC | SDL_RENDERER_TARGETTEXTURE);
     if (!G.r) G.r = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE | SDL_RENDERER_TARGETTEXTURE);
     if (!G.r) { fprintf(stderr, "scrapcade: renderer: %s\n", SDL_GetError()); return 1; }
@@ -5145,7 +5174,6 @@ int main() {
     T.regular = "/usr/share/fonts/dejavu/DejaVuSans.ttf";
     T.bold = "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf";
 
-    aparelho = Aparelho::ler();   // PC ou ARM, modelo e processador: uma vez, ao abrir
     loadPrefs();
     Idioma::carregar(prefs["idioma"] == "en");
     gravarJogoCfg();

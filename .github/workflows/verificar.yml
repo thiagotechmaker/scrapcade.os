@@ -44,6 +44,8 @@ jobs:
           sh tests/teste-atualizar-arm.sh
           python3 tests/teste-gerar-drivers.py
           python3 tests/teste-diagnostico.py
+          sh tests/teste-botao.sh
+          sh tests/teste-portmaster.sh
           python3 tests/teste-syncthing.py
           python3 tests/teste-firmware.py
           python3 tests/teste-initrd.py

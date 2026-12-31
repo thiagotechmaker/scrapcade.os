@@ -89,5 +89,16 @@ int main() {
     // os textos que falam desta maquina
     CHECK(std::string(texto(p5, "este PC", "este aparelho")) == "este aparelho");
     CHECK(std::string(texto(pc, "este PC", "este aparelho")) == "este PC");
+    // escolherModo: o maior em area entre os de ate 1920x1080; no empate, o mais perto de 60 Hz; -1: fica no do monitor
+    // tv_4k
+    CHECK(escolherModo({{3840, 2160, 60}, {1920, 1080, 60}, {1920, 1080, 50}, {1280, 720, 60}}) == 1);
+    // monitor_sxga
+    CHECK(escolherModo({{1280, 1024, 60}, {1024, 768, 60}}) == 0);
+    // hz_proximo
+    CHECK(escolherModo({{1920, 1080, 59.94}, {1920, 1080, 60}, {1920, 1080, 30}}) == 1);
+    // so_4k
+    CHECK(escolherModo({{3840, 2160, 60}}) == -1);
+    // sem modos (o SDL nao contou nenhum): fica no do monitor
+    CHECK(escolherModo({}) == -1);
     return falhas != 0;
 }

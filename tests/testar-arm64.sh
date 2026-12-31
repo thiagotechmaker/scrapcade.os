@@ -81,6 +81,7 @@ partida() {   # o firmware do Pi: o arquivo de partida que vale nesta ligada e o
   CMD="$(head -n 1 teste/arm64-partida/cmdline.txt 2>/dev/null) console=ttyAMA0 scrapcade-parado ignore_loglevel$TENT"
 }
 SAIU=0; DUROU=0
+GPU=virtio-gpu-pci,xres=1280,yres=720   # a tela da maquina virtual: 720p (a etapa da TV 4K liga com 3840x2160)
 liga() {   # liga <segundos no maximo> <funcao que comanda a QEMU> [mais opcoes da QEMU]: uma ligada do cartao
   local max=$1 f=$2; shift 2
   partida; N=$((N + 1))
@@ -89,7 +90,7 @@ liga() {   # liga <segundos no maximo> <funcao que comanda a QEMU> [mais opcoes 
   ( $f ) | timeout $max qemu-system-aarch64 -M virt -cpu cortex-a72 -smp 4 -m 2048 -accel tcg,thread=multi \
       -kernel teste/arm64-partida/Image -initrd teste/arm64-partida/initrd.gz -append "$CMD" \
       -drive file=$C,format=raw,if=none,id=d -device virtio-blk-pci,drive=d \
-      -device virtio-gpu-pci,xres=1280,yres=720 -device i6300esb -device qemu-xhci -device usb-kbd \
+      -device $GPU -device i6300esb -device qemu-xhci -device usb-kbd \
       -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:18082-:8080 \
       -serial file:teste/arm64-serial-$N.log -display none -monitor stdio -no-reboot "$@" > teste/arm64-q$N.log 2>&1
   SAIU=${PIPESTATUS[1]}; DUROU=$(( $(date +%s) - T0 ))
@@ -182,6 +183,7 @@ um() {
   log "pagina: $(pagina)"
   baixar Registros/diagnostico.txt > $TOS/$T/diagnostico.txt
   log "diagnostico: $(grep -m1 '^== aparelho:' $TOS/$T/diagnostico.txt)"
+  log "diagnostico arm: $(grep -m1 '^== processador:' $TOS/$T/diagnostico.txt) | $(grep -m1 '^== firmware da placa:' $TOS/$T/diagnostico.txt)"
   log "lista de arquivos: $(curl -s -m 10 "$W/fs/lista?p=" | head -c 60)"
   opt 44; sleep 1; shot p_sistema; fecha                      # Atualizar: sem Instalar no HD por perto
   opt 52; sleep 1; shot p_sistema_fim; fecha                  # o fim do painel: Reiniciar e Desligar, sem Suspender
@@ -200,6 +202,17 @@ um() {
       "rodou $(grep -c 'Content ran for a total of' $TOS/$T/retroarch.log), menu $(pagina)"
   echo "change cd $TOS/teste/arm64-ps1.iso raw"; sleep 12; shot disco_entrou   # o disco no leitor USB
   log "disco aviso: $(baixar Registros/scrapcade.log | grep -o 'aviso Disco de PlayStation no leitor' | tail -1)"
+  # o botao de energia (o system_powerdown chega ao acpid pelo gpio-keys da maquina virt): no menu, as opcoes de
+  # energia, sem Suspender; jogando, o jogo fecha como no Select + Start e o menu volta. Nada desliga a maquina
+  sleep 10; echo system_powerdown; sleep 5; shot energia     # o menu: Reiniciar e Desligar
+  k esc; sleep 3
+  log "botao no menu: pagina $(pagina), maquina $(viva && echo ligada || echo desligada)"
+  k ret; sleep 45                                             # A: o jogo de NES de novo
+  local p; p=$(pagina)
+  echo system_powerdown
+  if [ "$p" != 200 ] && espera_pagina 120; then log "botao jogando: o jogo fechou e o menu voltou"
+  else log "botao jogando: pagina $p no jogo, o menu $([ "$(pagina)" = 200 ] && echo voltou || echo nao voltou)"; fi
+  sleep 10; foto botao_voltou
   echo quit
 }
 liga 1800 um -drive if=none,id=cd,media=cdrom -device usb-bot,id=b -device scsi-cd,bus=b.0,drive=cd
@@ -209,6 +222,21 @@ log "primeiro boot: a/ $([ "$A0" = "$A00" ] && echo igual a de fabrica || echo d
 [ -f teste/arm64-x-menu ] || { log "o menu nao abriu: as etapas da atualizacao nao rodam"; PULA=1; }
 
 if [ -z "$PULA" ]; then
+# ---------------------------------------------------------------- TV 4K: o menu e o jogo no maior modo ate 1920x1080
+quatro_k() {
+  # da segunda ligada em diante o menu abre em "Quem vai jogar?": o entra escolhe o perfil teste, como nas outras
+  entra || { log "TV 4K: a pagina nao respondeu"; echo quit; return; }
+  foto tela_4k
+  log "TV 4K: $(baixar Registros/scrapcade.log | grep -o 'tela de [0-9]*x[0-9]*: o menu e os jogos em [0-9x]* a [0-9]* Hz' | tail -1)"
+  k ret; sleep 4; k ret; sleep 45                             # A: os jogos do NES; A: o jogo, no modo do menu
+  local p; p=$(pagina); foto jogo_4k                          # com o jogo aberto o menu nao roda: a pagina cai
+  echo "sendkey esc 1000"; sleep 5                            # Esc segurado: fecha o jogo
+  espera_pagina 300
+  log "TV 4K: o jogo em $(head -c 32 $TOS/$T/foto-jogo_4k.ppm 2>/dev/null | sed -n 2p | tr ' ' x), pagina $p durante o jogo"
+  echo quit
+}
+GPU=virtio-gpu-pci,xres=3840,yres=2160; liga 900 quatro_k; GPU=virtio-gpu-pci,xres=1280,yres=720
+log "TV 4K: o menu em $(head -c 32 $T/foto-tela_4k.ppm 2>/dev/null | sed -n 2p | tr ' ' x)"
 # ---------------------------------------------------------------- atualizacao boa: baixa, reinicia, liga pela b/
 anuncia v99.0.1-beta $((B0 + 1)) $P/boa.squashfs $PART
 dois() {

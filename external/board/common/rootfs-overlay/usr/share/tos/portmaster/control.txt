@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# ScrapCade OS: control.txt do PortMaster para PC de 64 bits. Baseado nos do proprio PortMaster
+# ScrapCade OS: control.txt do PortMaster para o PC de 64 bits e o ARM. Baseado nos do proprio PortMaster
 # (github.com/PortsMaster/PortMaster-GUI, licenca MIT) para ArkOS e RetroDECK.
 # O tos-portmaster copia este arquivo para a pasta do PortMaster antes de cada vez que ele abre
 # (o PortMaster se atualiza sozinho e traz o control.txt dos portateis).
@@ -25,22 +25,25 @@ raloc="/usr/bin"
 raconf="--config /userdata/system/configs/retroarch/retroarch.cfg"
 export PYSDL2_DLL_PATH="/usr/lib"
 export PM_CAN_MOUNT="N"
+ARQ=$(uname -m)                                  # x86_64 no PC, aarch64 no Raspberry
+export DEVICE_ARCH="$ARQ"
 
 get_controls() {
   ANALOGSTICKS="2"
   LOWRES="N"
   DEVICE="03000000de280000ff11000001000000"
-  param_device="x86_64"
+  param_device="$ARQ"
   sdl_controllerconfig="$(< "${SDL_GAMECONTROLLERCONFIG_FILE}")"
 }
 
-# os ajudantes vem para varias arquiteturas: no PC usa os de x86_64
+# os ajudantes vem para varias arquiteturas: os sem sufixo sao os de aarch64 (dos portateis); no PC usa os de x86_64
 for b in gptokeyb gptokeyb2 xdelta3; do
-  [ -f "$controlfolder/$b.x86_64" ] && mv -f "$controlfolder/$b.x86_64" "$controlfolder/$b"
+  [ -f "$controlfolder/$b.$ARQ" ] && mv -f "$controlfolder/$b.$ARQ" "$controlfolder/$b"
 done
 
 source $controlfolder/device_info.txt
 source $controlfolder/funcs.txt
+export DEVICE_ARCH="$ARQ"                        # o device_info.txt dos portateis supoe aarch64: vale o desta maquina
 
 export GPTOKEYB2="$ESUDO env LD_PRELOAD=$controlfolder/libinterpose.${DEVICE_ARCH}.so $controlfolder/gptokeyb2 $ESUDOKILL2"
 export GPTOKEYB="$ESUDO $controlfolder/gptokeyb $ESUDOKILL"

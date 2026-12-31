@@ -4,6 +4,7 @@
 //   ARM: o modelo vem da arvore de dispositivos e o processador do "CPU part" do /proc/cpuinfo (a tabela abaixo).
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -132,5 +133,23 @@ inline std::string foraTexto(const Info &i) {
 
 // Os textos que falam desta maquina: no ARM, "este aparelho" no lugar de "este PC" e "este computador"
 inline const char *texto(const Info &i, const char *pc, const char *arm) { return i.arm ? arm : pc; }
+
+// Modo de tela no ARM: numa TV 4K o menu e os jogos abririam em 3840x2160, pesado demais para a placa. Vale o maior em
+// area entre os de ate 1920x1080; no empate, o mais perto de 60 Hz. -1: nenhum serve, e fica o modo do monitor
+struct Modo { int w, h; double hz; };
+inline int escolherModo(const std::vector<Modo> &modos) {
+    int melhor = -1;
+    for (size_t k = 0; k < modos.size(); k++) {
+        const Modo &m = modos[k];
+        if (m.w > 1920 || m.h > 1080) continue;
+        if (melhor >= 0) {
+            const Modo &b = modos[melhor];
+            long am = long(m.w) * m.h, ab = long(b.w) * b.h;
+            if (am < ab || (am == ab && std::fabs(m.hz - 60) >= std::fabs(b.hz - 60))) continue;
+        }
+        melhor = int(k);
+    }
+    return melhor;
+}
 
 }  // namespace Aparelho

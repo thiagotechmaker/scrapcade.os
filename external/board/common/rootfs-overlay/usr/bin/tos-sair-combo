@@ -5,6 +5,9 @@
 #      tos-sair-combo --segurar 2 <numero do processo>
 #        RetroArch: ele mesmo sai com Select + Start, mas so depois de terminar de abrir o jogo. Se os botoes ficarem
 #        segurados 2 s e ele continuar ali, esta travado (carregando ou congelado): fecha a forca.
+#      tos-sair-combo --fechar <numero do processo do tos-jogar>
+#        O botao de energia no ARM (que nao suspende): fecha na hora o que o tos-jogar abriu (o emulador e o que ele
+#        abriu), como o Select + Start; o tos-jogar segue e volta ao menu.
 import glob, os, select, signal, struct, sys, time
 
 args = sys.argv[1:]
@@ -12,6 +15,9 @@ SEGURAR = 0.0
 if len(args) >= 2 and args[0] == "--segurar":
     SEGURAR = float(args[1])
     args = args[2:]
+FECHAR = len(args) >= 2 and args[0] == "--fechar"
+if FECHAR:
+    args = args[1:]
 ALVO = args[0].encode()
 PID = int(args[0]) if args[0].isdigit() else 0
 FMT = "llHHi"                      # struct input_event: timeval (2 longs), type, code, value
@@ -21,7 +27,37 @@ EV_KEY, KEY_ESC = 1, 1
 PARES = [(314, 315), (296, 297)]
 
 
+def vivo(p):   # o processo existe e nao acabou (o que acabou fica no /proc ate o pai ler a saida dele)
+    try:
+        with open("/proc/%d/stat" % p) as f:
+            t = f.read()
+        return t[t.rfind(")") + 2:].split()[0] != "Z"
+    except (OSError, IndexError):
+        return False
+
+
+def descendentes(raiz):   # os processos abaixo do raiz, pelo pai de cada um no /proc
+    pai = {}
+    for s in glob.glob("/proc/[0-9]*/stat"):
+        try:
+            with open(s) as f:
+                t = f.read()
+            pai[int(s.split("/")[2])] = int(t[t.rfind(")") + 2:].split()[1])
+        except (OSError, ValueError, IndexError):
+            pass
+    out, fila = [], [raiz]
+    while fila:
+        p = fila.pop()
+        for q, pp in pai.items():
+            if pp == p and q != os.getpid():
+                out.append(q)
+                fila.append(q)
+    return out
+
+
 def pids():
+    if FECHAR:   # so os que estavam abertos no aperto: o tos-jogar segue e abre outros, e no fim vira o menu
+        return [p for p in ALVOS if vivo(p)]
     if PID:
         return [PID] if os.path.exists("/proc/%d" % PID) else []
     out = []
@@ -53,6 +89,11 @@ def fechar():
             pass
 
 
+if FECHAR:
+    ALVOS = descendentes(PID)
+    open("/tmp/tos-saiu-forcado", "w").close()   # fechado de proposito: o tos-jogar nao diz que o jogo nao abriu
+    fechar()
+    sys.exit(0)
 fds, apertados, esc_desde, combo_desde, ultima_busca = {}, set(), None, None, 0.0
 for _ in range(100):              # espera o emulador aparecer (ate 10 s)
     if pids():

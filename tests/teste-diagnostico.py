@@ -14,7 +14,7 @@
 # um dmesg falso, o do nucleo, um tos-video falso, o da imagem, e um wpctl falso, o do PipeWire, e pastas falsas, o
 # /sys/block e o /lib/firmware.
 #   python3 tests/teste-diagnostico.py        (TOS_SH=<sh> escolhe o shell, por exemplo o busybox da imagem)
-import os, pty, re, sys, tempfile, time
+import os, pty, re, struct, sys, tempfile, time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 S98 = os.path.join(AQUI, "..", "external", "board", "common", "rootfs-overlay", "etc", "init.d", "S98diagnostico")
@@ -58,8 +58,11 @@ DISCOS = ("mmcblk0 0.1 removivel=0 SD64G\nnvme0n1 512.1 removivel=0 Samsung SSD 
           "sda 64.4 removivel=1 Ultra\nvda 3.2 removivel=0")
 
 
+CPU_PC = "processor\t: 0\nmodel name\t: Processador de Teste 3000\ncpu MHz\t\t: 2400.000\n"
+
+
 def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware=(), dmi=None, antes=None,
-         anterior=None):
+         anterior=None, cpuinfo=None, dt=None, freq=None):
     """Roda o S98diagnostico como no boot (espera de 1 s), com um dmesg falso que mostra o texto dado, um tos-video
     falso que imprime VIDEO e um wpctl falso; com glamor=True, o modulo glamor do X existe; com som=True, o ALSA tem
     CARTOES e CODECS, o S12som decidiu e o wpctl mostra WPCTL (so com o PipeWire do sistema, em /run/pipewire); com
@@ -67,7 +70,8 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware
     ocupado no boot); com discos=True, o /sys/block (sempre falso) tem os BLOCOS; firmware: os caminhos, relativos,
     que o /lib/firmware (sempre falso) tem, vazios; dmi: os campos do /sys/class/dmi/id (sempre falso; None: sem a
     pasta); antes e anterior: o que o diagnostico.txt e o diagnostico-anterior.txt ja tem (None: nao existem). Devolve
-    o diagnostico escrito (com antes, so quando ele mudou)."""
+    o diagnostico escrito (com antes, so quando ele mudou). cpuinfo: o /proc/cpuinfo (sempre falso; None: um de PC,
+    CPU_PC); dt: os arquivos da arvore de dispositivos (sempre falsa), em bytes; freq: o cpuinfo_max_freq em kHz."""
     diag = os.path.join(d, "diagnostico.txt")
     falso = os.path.join(d, "bin")
     modulo = os.path.join(d, "libglamoregl.so")
@@ -88,6 +92,12 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware
     script = script.replace("/lib/firmware", pasta_fw)   # sem conferencia: o S98 de antes nao lia a pasta (o caso falha)
     pasta_dmi = os.path.join(d, "dmi")
     script = script.replace("/sys/class/dmi/id", pasta_dmi)   # sem conferencia, pelo mesmo motivo
+    pasta_dt = os.path.join(d, "device-tree")
+    script = script.replace("/proc/device-tree", pasta_dt)   # sem conferencia: o S98 de antes nao lia a arvore
+    pasta_cpu = os.path.join(d, "cpu")
+    script = script.replace("/sys/devices/system/cpu", pasta_cpu)
+    # o cpuinfo decide entre PC e ARM: sempre falso, para o teste dar o mesmo em qualquer maquina
+    script = script.replace("/proc/cpuinfo", os.path.join(d, "cpuinfo"))
     if atraso:
         if script.count("\n(\n") != 1:
             print("FALHA: o S98diagnostico nao abre mais a espera com '(' numa linha so: ajuste o teste")
@@ -103,6 +113,16 @@ def roda(d, dmesg, glamor=False, som=False, atraso=False, discos=False, firmware
         for campo, valor in dmi.items():
             with open(os.path.join(pasta_dmi, campo), "w") as f:
                 f.write(valor + "\n")
+    with open(os.path.join(d, "cpuinfo"), "w") as f:
+        f.write(CPU_PC if cpuinfo is None else cpuinfo)
+    for nome, valor in (dt or {}).items():
+        os.makedirs(os.path.dirname(os.path.join(pasta_dt, nome)), exist_ok=True)
+        with open(os.path.join(pasta_dt, nome), "wb") as f:
+            f.write(valor)
+    if freq is not None:
+        os.makedirs(os.path.join(pasta_cpu, "cpu0", "cpufreq"))
+        with open(os.path.join(pasta_cpu, "cpu0", "cpufreq", "cpuinfo_max_freq"), "w") as f:
+            f.write(freq + "\n")
     if antes is not None:
         with open(diag, "w") as f:
             f.write(antes)
@@ -297,6 +317,42 @@ for nome, antes in (("vazio", ""), ("cortado do mesmo PC", CORTADO), ("com zeros
         ant = le_anterior(d)
     caso(f"diagnostico {nome} nao apaga o anterior", ant == OUTRO and texto.startswith(APARELHO),
          f"(anterior: {ant!r}; comeco: {texto[:80]!r})")
+
+# ARM (o /proc/cpuinfo com "CPU part"): o aparelho pela arvore de dispositivos (sem o " Rev x.y" e o 0 do fim), o
+# processador pela tabela de partes do menu e o firmware da placa pelo chosen/bootloader do Raspberry
+PI5_CPU = "".join(f"processor\t: {i}\nBogoMIPS\t: 108.00\nCPU implementer\t: 0x41\nCPU part\t: 0xd0b\n\n"
+                  for i in range(4)) + "Serial\t\t: 0000000000000000\nModel\t\t: Raspberry Pi 5 Model B Rev 1.0\n"
+PI5_DT = {"model": b"Raspberry Pi 5 Model B Rev 1.0\0",
+          "chosen/bootloader/build-timestamp": struct.pack(">I", 1735689600),   # 2025-01-01 00:00 UTC
+          "chosen/bootloader/version": b"teste1234\0"}
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, cpuinfo=PI5_CPU, dt=PI5_DT, freq="2400000")
+arm = texto.splitlines()
+caso("Pi 5: o aparelho pela arvore de dispositivos", arm[:1] == ["== aparelho: Raspberry Pi 5 Model B"],
+     f"(comeco: {arm[:2]!r})")
+caso("Pi 5: nucleos, nome e GHz do processador", "== processador: 4 núcleos Cortex-A76 de 2.4 GHz" in arm,
+     f"(linhas: {[l for l in arm if l.startswith('== processador')]!r})")
+caso("Pi 5: a data e a versao do firmware da placa", "== firmware da placa: 2025-01-01 (teste1234)" in arm,
+     f"(linhas: {[l for l in arm if l.startswith('== firmware')]!r})")
+caso("PC: as linhas de antes, sem a do firmware da placa",
+     "== processador:  Processador de Teste 3000" in linhas
+     and not any(l.startswith("== firmware da placa") for l in linhas), f"(comeco: {linhas[:4]!r})")
+# a maquina virtual ARM da bateria: sem cpufreq e sem o bootloader do Raspberry
+VIRT_CPU = "".join(f"processor\t: {i}\nCPU implementer\t: 0x41\nCPU part\t: 0xd08\n\n" for i in range(4))
+with tempfile.TemporaryDirectory() as d:
+    texto = roda(d, REDE, cpuinfo=VIRT_CPU, dt={"model": b"linux,dummy-virt\0"})
+arm = texto.splitlines()
+caso("ARM sem cpufreq nem bootloader: so o que se sabe",
+     arm[:1] == ["== aparelho: linux,dummy-virt"] and "== processador: 4 núcleos Cortex-A72" in arm
+     and "== firmware da placa: desconhecido" in arm, f"(comeco: {arm[:5]!r})")
+# a tabela de partes do S98diagnostico e a do menu (o aparelho.h) sao a mesma
+with open(S98, encoding="utf-8") as f:
+    s98 = dict(re.findall(r"(0x[0-9a-f]{3})\) *n=([\w-]+)", f.read()))
+with open(os.path.join(AQUI, "..", "external", "package", "scrapcade", "src", "aparelho.h"), encoding="utf-8") as f:
+    menu = dict(re.findall(r'\{(0x[0-9a-f]{3}), *"([\w-]+)"\}', f.read()))
+caso("a tabela de partes do diagnostico e a do menu", s98 == menu and len(menu) > 10,
+     f"(so no diagnostico: {sorted(set(s98.items()) - set(menu.items()))}; "
+     f"so no menu: {sorted(set(menu.items()) - set(s98.items()))})")
 
 print("diagnostico: conferido" if falhas == 0 else f"diagnostico: {falhas} falha(s)")
 sys.exit(1 if falhas else 0)

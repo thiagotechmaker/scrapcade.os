@@ -2,6 +2,7 @@
 # ScrapCade: resumo do hardware e da rede a cada boot, em SCRAP-DADOS/system/logs/diagnostico.txt
 # (ajuda a descobrir driver que falta: o usuario copia o arquivo para o PC ou baixa pela pagina, em Registros).
 # A primeira linha diz o aparelho; o diagnostico de outro PC vira o diagnostico-anterior.txt, na mesma pasta.
+# No ARM, o aparelho e a placa (a arvore de dispositivos), e o firmware da placa vem depois do processador.
 [ "$1" = start ] || exit 0
 # o tos-rcs segura o tty1: quando ele termina, o nucleo manda SIGHUP ao grupo, e a espera morria junto. O SIGHUP
 # fica ignorado antes de o subshell nascer (com o trap dentro dele, o SIGHUP chegava antes, com o PC ocupado no boot)
@@ -12,11 +13,36 @@ trap '' HUP
   # o aparelho, como a placa mae conta: cada campo sem os espacos do fim; campo vazio ou que falta sai da linha
   dmi() { sed 's/ *$//' "/sys/class/dmi/id/$1" 2>/dev/null; }
   junta() { _j=; for _c in "$@"; do [ -z "$_c" ] || _j="${_j:+$_j }$_c"; done; echo "$_j"; }
-  ap=$(junta "$(dmi sys_vendor)" "$(dmi product_name)")
-  pl=$(junta "$(dmi board_vendor)" "$(dmi board_name)")
-  [ -z "$pl" ] || ap=$(junta "$ap" "(placa: $pl)")
-  aparelho="== aparelho: ${ap:-desconhecido}"
-  cpu="== processador: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+  firmware=
+  if grep -qs '^CPU part' /proc/cpuinfo; then
+    # ARM: a placa pela arvore de dispositivos (sem o " Rev 1.0" do fim), o processador pela tabela de partes do menu
+    # (a do aparelho.h: o tests/teste-diagnostico.py confere que sao iguais) e o firmware da placa (o do Raspberry)
+    ap=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null | sed 's/ Rev [^ ]*$//')
+    aparelho="== aparelho: ${ap:-desconhecido}"
+    parte=$(sed -n 's/^CPU part[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo | sort | tail -n 1)   # o maior (dois tipos)
+    case "$parte" in
+      0xd03) n=Cortex-A53 ;; 0xd04) n=Cortex-A35 ;; 0xd05) n=Cortex-A55 ;; 0xd07) n=Cortex-A57 ;;
+      0xd08) n=Cortex-A72 ;; 0xd09) n=Cortex-A73 ;; 0xd0a) n=Cortex-A75 ;; 0xd0b) n=Cortex-A76 ;;
+      0xd0c) n=Neoverse-N1 ;; 0xd0d) n=Cortex-A77 ;; 0xd41) n=Cortex-A78 ;; 0xd44) n=Cortex-X1 ;;
+      0xd47) n=Cortex-A710 ;; 0xd48) n=Cortex-X2 ;; 0xd4d) n=Cortex-A715 ;; 0xd4e) n=Cortex-X3 ;;
+      0xd81) n=Cortex-A720 ;; 0xd82) n=Cortex-X4 ;; *) n=ARM ;;
+    esac
+    khz=$(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null)   # sem ele (maquina virtual): sem GHz
+    ghz=${khz:+ de $(awk -v k="$khz" 'BEGIN { printf "%.1f", k / 1e6 }') GHz}
+    cpu="== processador: $(grep -c '^processor' /proc/cpuinfo) núcleos $n$ghz"
+    # o bootloader do Raspberry: a data da compilacao (u32 em segundos) e a versao
+    ts=$(od -An -tx1 /proc/device-tree/chosen/bootloader/build-timestamp 2>/dev/null | tr -d ' \n')
+    fv=$(tr -d '\0' < /proc/device-tree/chosen/bootloader/version 2>/dev/null)
+    fw=desconhecido
+    [ -z "$ts" ] || fw="$(date -u -d "@$((0x$ts))" +%Y-%m-%d)${fv:+ ($fv)}"
+    firmware="== firmware da placa: $fw"
+  else
+    ap=$(junta "$(dmi sys_vendor)" "$(dmi product_name)")
+    pl=$(junta "$(dmi board_vendor)" "$(dmi board_name)")
+    [ -z "$pl" ] || ap=$(junta "$ap" "(placa: $pl)")
+    aparelho="== aparelho: ${ap:-desconhecido}"
+    cpu="== processador: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+  fi
   # o diagnostico de outro PC (outra primeira linha, como o formato de antes, ou outro processador) vira o anterior;
   # o do mesmo PC e regravado, e o anterior fica como esta. So vira o anterior um diagnostico inteiro, com a ultima
   # secao (a dos avisos do kernel): um vazio ou cortado, de quando a energia caiu na gravacao, nao apaga o anterior
@@ -28,6 +54,7 @@ trap '' HUP
     echo "$aparelho"
     echo "== ScrapCade $(sed -n 's/^VERSION=//p' /etc/os-release)  $(date)"
     echo "$cpu"
+    [ -z "$firmware" ] || echo "$firmware"
     echo "== memoria: $(grep MemTotal /proc/meminfo)"
     echo "== nucleo: $(uname -r), modulos: $([ -d /lib/modules/$(uname -r) ] && echo sim || echo nao)"
     /usr/bin/tos-tela descrever
