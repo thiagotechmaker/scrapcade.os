@@ -18,7 +18,7 @@ for tentativa in 1 2; do   # o QEMU as vezes sai sozinho no inicio: uma segunda 
   U=teste/x-usb.img; usbpen $U
   W=http://127.0.0.1:18082   # porta propria: a parte principal pode rodar ao mesmo tempo
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
     opt 3; k ret; sleep 4; shot x_nav_raiz
     k ret; sleep 3; k ret; sleep 3; shot x_nav_jogo; k ret; sleep 15; shot x_nav_copiou
@@ -26,7 +26,7 @@ for tentativa in 1 2; do   # o QEMU as vezes sai sozinho no inicio: uma segunda 
     # (a lista do pen drive demora a montar com a maquina ocupada: o A de 1 s depois as vezes se perdia)
     opt 23; k ret; sleep 3; k ret; sleep 4; k down; sleep 2; k ret; sleep 12; shot x_tema_proprio
     opt 0; k ret; sleep 3; k right; k ret; sleep 3; k m a r i a; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
-    sleep 3; shot x_maria_fileira   # perfil novo: cai na fileira (o thiago continua em Todos os jogos)
+    sleep 3; shot x_maria_fileira   # perfil novo: cai na fileira (o perfil teste continua em Todos os jogos)
     # perfil novo: o nivel de desempenho e o que o menu mediu ao ligar (linha "desempenho N"), nao o Fraco de um perfil vazio
     t=$(curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/scrapcade.log)")
     m=$(printf '%s\n' "$t" | sed -n 's/.*scrapcade: desempenho \([0-9]\)\( (parado para teste)\)\{0,1\}$/\1/p' | tail -1)
@@ -46,7 +46,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
   D=teste/x-pen-usb.img; cp $I/disk.img $D; truncate -s 3G $D
   H=teste/x-hd.img; rm -f $H; truncate -s 8G $H
   ( sleep 40; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
     shot x_pergunta_hd; k ret; sleep 4; shot x_discos; fecha
     echo quit ) | timeout 400 $Q $EFI -device qemu-xhci \
       -drive if=none,id=pen,file=$D,format=raw -device usb-storage,drive=pen,bootindex=0 \
@@ -68,7 +68,7 @@ cp /usr/share/OVMF/OVMF_VARS_4M.fd teste/x-windows-vars.fd
 UEFI="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=teste/x-windows-vars.fd"
 D=teste/x-pen-lado.img; cp $I/disk.img $D; truncate -s 3G $D
 ( sleep 40; senha; sleep 60
-  k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+  k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
   k ret; sleep 4; k ret; sleep 3; shot x_lado_confirma
   k ret; sleep 90; shot x_lado_pronto
   echo quit ) | timeout 400 $Q $UEFI -device qemu-xhci \
@@ -102,7 +102,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai ao reiniciar depois de outros t
   O=$(( $(fdisk -l -o Start $D | tail -1 | tr -d ' ') * 512 ))   # disk.img novo: so a particao do sistema
   echo "http://10.0.2.2:18099/latest" > /tmp/srvt; mcopy -i $D@@$O /tmp/srvt ::boot/tos-servidor-teste
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
     sleep 150; shot x_ota_avisou                     # de fabrica so avisa que ha versao nova (nao baixa sozinho)
     opt 44; k ret; sleep 20; shot x_ota_versao_nova  # Atualizar: mostra a versao nova
     k ret; sleep 180; shot x_ota_baixou              # A: baixa, confere e troca (a de agora fica como anterior)
@@ -162,7 +162,7 @@ for m in e1000 e1000e igb rtl8139 pcnet vmxnet3 tulip virtio-net-pci; do
     D=teste/x-rede.img; cp --sparse=always ${PLACAS_ORIGEM:-$I/disk.img} $D; truncate -s 3G $D; servidor_teste $D
     antes=$(grep -c 'GET /latest' /tmp/scrapcade-ota.log); rm -f teste/x-rede-pagina
     ( sleep 30; senha; sleep 60
-      k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+      k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
       espera_pagina 120 && touch teste/x-rede-pagina
       opt 44; k ret; sleep 20; foto rede-$m
       echo quit ) | timeout 500 $Q $EFI -drive file=$D,format=raw,if=virtio \
@@ -194,7 +194,7 @@ for disco in nvme sata cartao; do
     cp --sparse=always ${PLACAS_ORIGEM:-$I/disk.img} $D; truncate -s 3G $D
     rm -f teste/x-disco-pagina teste/x-disco-diagnostico.txt
     ( sleep 30; senha; sleep 60
-      k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+      k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
       espera_pagina 120 && touch teste/x-disco-pagina
       curl -s -m 10 "$W/fs/baixar?p=$(enc Registros/diagnostico.txt)" > teste/x-disco-diagnostico.txt
       foto disco-$disco; echo quit ) | timeout 400 $Q $EFI $DEV \
@@ -224,7 +224,7 @@ if [ -f teste/anterior.img ]; then
   D=teste/x-nucleo.img; cp --sparse=always $I/disk.img $D; truncate -s 3G $D; servidor_teste $D
   rm -f teste/x-nucleo-pagina
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
     sleep 150
     opt 44; k ret; sleep 20; foto nucleo-versao-nova  # Atualizar: mostra a versao nova
     k ret; sleep 180; foto nucleo-baixou               # A: baixa, confere e troca
@@ -252,7 +252,7 @@ if [ -f teste/anterior.img ]; then
   anuncia $F 999999999999; servidor $F
   D=teste/x-semdados.img; cp --sparse=always teste/anterior.img $D; truncate -s 3G $D; servidor_teste $D
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 30
     sleep 150
     opt 44; k ret; sleep 20; foto semdados-versao-nova  # Atualizar: mostra a versao nova
     k ret; sleep 180; foto semdados-baixou               # A: baixa, confere e troca
@@ -326,7 +326,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
   D=teste/x-gratis.img; cp $I/disk.img $D; truncate -s 3G $D
   U=teste/x-usb2.img; usbpen $U
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
     opt 1; k ret; sleep 3; shot x_gratis
     k ret; sleep 40; k down; k ret; sleep 40; k down; k ret; sleep 40; shot x_gratis_baixou
@@ -348,7 +348,7 @@ log "copia dos saves no pen drive: $(mdir -/ -b -i $U ::ScrapCade-saves 2>/dev/n
 for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentativa
   D=teste/x-portmaster.img; cp $I/disk.img $D; truncate -s 3G $D
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
     shot x_ports_carrossel; k ret; espera_tela x_portmaster_baixando 180; shot x_portmaster_baixando; sleep 120; shot x_portmaster
     echo quit ) | timeout 600 $Q $EFI -drive file=$D,format=raw,if=virtio -nic user,model=e1000 > teste/q13.log 2>&1
@@ -362,7 +362,7 @@ for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentati
   head -c 1048576 /dev/zero > "/tmp/Jogo Quebrado.z64"   # N64 de mentira: o emulador fecha na hora
   W=http://127.0.0.1:18082   # porta propria: a parte principal pode rodar ao mesmo tempo
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
     log "envio Jogo Quebrado.z64: $(curl -g -s -m 30 -T "/tmp/Jogo Quebrado.z64" "$W/envio/Jogo%20Quebrado.z64" -o /dev/null -w '%{http_code}')"
     sleep 40; k right; sleep 3; shot x_quebrado_sel
@@ -404,7 +404,7 @@ P
 for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentativa
   D=teste/x-painel.img; cp $I/disk.img $D; truncate -s 3G $D
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     opt 13; sleep 1; shot x_painel_jogando; k right right; sleep 1; shot x_painel_filtro_tv; fecha
     opt 6; k right; sleep 2; shot x_painel_ordenar; k left; sleep 1; fecha
     opt 36; k right; sleep 2; fecha; sleep 2; shot x_relogio_12h
@@ -419,7 +419,7 @@ done
 for tentativa in 1 2; do   # o QEMU as vezes cai (segfault): uma segunda tentativa
   D=teste/x-protecao.img; cp $I/disk.img $D; truncate -s 3G $D
   ( sleep 30; senha; sleep 60
-    k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
+    k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 20
     sleep 320; shot x_protecao_tela                  # de fabrica a protecao entra com 5 min parado
     k down; sleep 3; shot x_protecao_acordou
     echo quit ) | timeout 700 $Q $EFI -drive file=$D,format=raw,if=virtio > teste/q16.log 2>&1

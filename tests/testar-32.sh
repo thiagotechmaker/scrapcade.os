@@ -40,7 +40,7 @@ for tentativa in 1 2; do
   D=teste/t32-sc.img; cp $I/disk.img $D; truncate -s 3G $D
   (
     sleep 80; senha; sleep 120
-    k ret; sleep 4; k t h i a g o; k ret; sleep 4; k ret; sleep 4; k ret; sleep 30
+    k ret; sleep 4; k t e s t e; k ret; sleep 4; k ret; sleep 4; k ret; sleep 30
     log "pagina web: $(curl -s -m 15 -o /dev/null -w '%{http_code}' $W/)"
     log "envio nes: $(curl -g -s -m 60 -T "$TOS/tests/roms/nes/Aventura de Teste.nes" "$W/envio/Aventura%20de%20Teste.nes" -o /dev/null -w '%{http_code}')"
     sleep 60; shot fileira; k right; sleep 3; k ret; sleep 6; shot carrossel   # fileira: Todos, NES e Ports; o A abre a lista do NES

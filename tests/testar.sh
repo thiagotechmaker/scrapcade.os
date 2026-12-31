@@ -109,7 +109,7 @@ D=teste/t-sc.img; cp $I/disk.img $D; truncate -s 3G $D
 W=http://127.0.0.1:18080
 (
   sleep 30; senha; sleep 60
-  k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+  k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
   shot sc_instalacao_nova   # fileira de uma instalacao nova: Todos e Ports (so o PortMaster)
   log "pagina web: $(curl -s -m 10 -o /dev/null -w '%{http_code}' $W/)  lista de arquivos: $(curl -s -m 10 "$W/fs/lista?a=" | head -c 60)"
   for f in nes/"Aventura de Teste.nes" snes/"Corrida de Teste (U) [!].sfc" n64/"Jogo de Teste 64.z64" gb/"Quebra-Cabeça de Teste.gb" megadrive/"Plataforma Sem Capa.md" psx/"Disco de Teste.cue"; do
@@ -178,7 +178,7 @@ W=http://127.0.0.1:18080
 log "disco particoes: $(rotulos $D)"
 for tentativa in 1 2; do   # o QEMU as vezes cai ao ligar ("dumped core"): uma segunda tentativa
   D=teste/t-som.img; cp $I/disk.img $D; truncate -s 3G $D; rm -f teste/t-som-diagnostico.txt
-  ( sleep 30; senha; sleep 60; k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+  ( sleep 30; senha; sleep 60; k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
     opt 30; k left; sleep 2; shot p_volume; k ret; sleep 4
     # o diagnostico (escrito 15 s depois do boot) diz o que o S12som decidiu e o que o PipeWire montou
     curl -sf -m 10 "$W/fs/baixar?p=$(enc Registros/diagnostico.txt)" > teste/t-som-diagnostico.txt
@@ -221,7 +221,7 @@ D=teste/t-x.img; cp $I/disk.img $D; truncate -s 3G $D
 NX="-cpu max -nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080"
 (
   sleep 30; senha; sleep 60
-  k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+  k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
   opt 22; k right; sleep 2; fecha   # "Todos os jogos" (fica gravado no perfil): o bloco anda no carrossel, como ate a v0.22
   pasta roms xbox; pasta roms ps3   # num disco novo so existe a pasta roms/ports
   for f in mcpx_1.0.bin Complex_4627.bin xbox_hdd.qcow2 PS3UPDAT.PUP; do
@@ -258,7 +258,7 @@ Q3D=${Q/-vga std -display none/-vga none -device virtio-vga-gl -display sdl,gl=o
 D=teste/t-x3d.img; cp $I/disk.img $D; truncate -s 3G $D
 (
   sleep 30; senha; sleep 60
-  k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
+  k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15
   opt 22; k right; sleep 2; fecha
   pasta roms xbox
   for f in mcpx_1.0.bin Complex_4627.bin xbox_hdd.qcow2; do
@@ -270,7 +270,7 @@ D=teste/t-x3d.img; cp $I/disk.img $D; truncate -s 3G $D
   echo quit
 ) | SDL_VIDEODRIVER=offscreen timeout 600 $Q3D $EFI -drive file=$D,format=raw,if=virtio $NX > teste/q-x3d.log 2>&1
 # ---------------------------------------------------------------- processador: fileira no medio, carrossel e fileira no leve
-# Copia do disco do bloco principal (perfil thiago em Consoles), sem o interruptor de parar o giro ($Q0). O nivel do perfil
+# Copia do disco do bloco principal (perfil teste em Consoles), sem o interruptor de parar o giro ($Q0). O nivel do perfil
 # vem do registro (a linha do login: scrapcade: desempenho N no perfil ...) e e posto no medio e depois no leve. A maquina
 # virtual nao tem aceleracao de video, entao a miniatura fica parada nos dois e o processador tem de ficar baixo (girando
 # sem aceleracao, ela ocupava todos os nucleos). Os numeros vao para o resumo; sem a linha do login, nao ha medicao.
