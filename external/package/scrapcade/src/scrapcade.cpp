@@ -3142,8 +3142,10 @@ static void drawAtualizar() {
     int nh = 2;
     bool comY = !ant.empty() && !updVolta;   // ARM: da para voltar para a versao guardada na outra pasta do cartao
     // ARM: o reinicio a seguir e a tentativa unica da outra versao; se ela nao ligar, o vigia devolve a de antes
-    auto preto = [&] {
-        if (aparelho.arm) add("Se ficar tudo preto por mais de 5 minutos, tire da tomada e ligue de novo: a versão de antes volta.", 0xFF5E6269);
+    auto preto = [&] {   // em duas linhas, como as outras frases longas da caixa: numa so, o fim saia cortado
+        if (!aparelho.arm) return;
+        add("Se ficar tudo preto por mais de 5 minutos, tire da tomada", 0xFF5E6269);
+        add("e ligue de novo: a versão de antes volta.", 0xFF5E6269);
     };
     if (updStage == 1) {
         add(updVolta ? "Preparando a versão anterior..." : "Procurando a versão mais nova...");
@@ -3164,7 +3166,8 @@ static void drawAtualizar() {
             add("Não deu para procurar: confira a internet (Rede e Wi-Fi).", 0xFFD0362B);
         } else if (nova == "pronta") {
             add("A versão nova já foi baixada: reinicie para usar.", 0xFF1E9C4A);
-            add("A versão de agora fica guardada: se a nova não ligar, o ScrapCade OS volta para ela sozinho.", 0xFF5E6269);
+            add("A versão de agora fica guardada:", 0xFF5E6269);
+            add("se a nova não ligar, o ScrapCade volta para ela sozinho.", 0xFF5E6269);
             preto();
             H = H3;
             nh = 4;
@@ -3173,7 +3176,8 @@ static void drawAtualizar() {
             add("Pode continuar jogando: quando terminar, aparece um aviso para reiniciar.", 0xFF5E6269);
         } else if (nova.rfind("falhou:", 0) == 0) {   // ARM: a versao publicada ja nao ligou neste aparelho
             add("A versão nova não ligou neste aparelho: " + versaoBonita(nova.substr(7)), 0xFFD0362B);
-            add("A versão de agora fica guardada: se a nova não ligar, o ScrapCade OS volta para ela sozinho.", 0xFF5E6269);
+            add("A versão de agora fica guardada:", 0xFF5E6269);
+            add("se a nova não ligar, o ScrapCade volta para ela sozinho.", 0xFF5E6269);
             H = HF;
             nh = 4;
         } else if (nova.empty()) {
@@ -5391,10 +5395,10 @@ int main() {
         }
         if (voltou == 1) {
             voltou = 2;
-            std::string ver = firstLine("/etc/os-release", "VERSION=");
+            std::string ver = firstLine("/etc/os-release", "VERSION=");   // a linha inteira: VERSION="0.26.0-beta"
             ver.erase(std::remove(ver.begin(), ver.end(), '"'), ver.end());
-            if (!ver.empty() && ver[0] == '=') ver.erase(0, 1);
-            toast("A versão nova não ligou neste aparelho. O ScrapCade voltou para a " + versaoBonita(ver) + ".", 15000);
+            toast("A versão nova não ligou neste aparelho. O ScrapCade voltou para a " + versaoBonita(ver.substr(ver.find('=') + 1)) + ".",
+                  15000);
             redraw();
         }
         static bool hdVisto = false;
