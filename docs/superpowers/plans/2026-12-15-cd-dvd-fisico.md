@@ -709,7 +709,7 @@ D=teste/t-disco.img; cp $I/disk.img $D; truncate -s 3G $D
 W=http://127.0.0.1:18080
 (
   sleep 30; senha; sleep 60
-  k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15   # primeiro uso, como no bloco do ScrapCade
+  k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15   # primeiro uso, como no bloco do ScrapCade
   up "$RO/nes/Aventura de Teste.nes" "envio/$(enc "Aventura de Teste.nes")" > /dev/null
   for t in $(seq 24); do curl -s -m 10 "$W/fs/lista?p=$(enc roms/nes)" | grep -q "Aventura de Teste" && break; sleep 5; done
   sleep 20; shot disco_vazio                                                       # leitor vazio: a fileira de sempre

@@ -210,7 +210,7 @@ Run: `python3 tests/conferir.py teste tests/referencias`. Expected: as duas veri
 
 O bloco usa três boots no mesmo disco novo (`teste/t-x.img`, cópia do `$I/disk.img` com `truncate -s 3G`, UEFI, `-nic user,model=e1000,hostfwd=tcp:127.0.0.1:18080-:8080`):
 
-1. **Boot 1:** primeiro boot e perfil, com as mesmas teclas do bloco principal (`sleep 30; senha; sleep 60; k ret; sleep 3; k t h i a g o; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15`).
+1. **Boot 1:** primeiro boot e perfil, com as mesmas teclas do bloco principal (`sleep 30; senha; sleep 60; k ret; sleep 3; k t e s t e; k ret; sleep 3; k ret; sleep 3; k ret; sleep 15`).
    - Envia pela página, com o `up`:
      - em `bios`: `mcpx_1.0.bin`, `Complex_4627.bin`, `xbox_hdd.qcow2` e `PS3UPDAT.PUP`, cada um com 1 MB de `/dev/urandom`. O HD falso também evita o download do HD do xemu;
      - em `roms/xbox`: `Teste Xbox.iso` (1 MB aleatório);
