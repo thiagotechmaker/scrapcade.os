@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # Confere uma rodada do tests/testar.sh: compara cada tela (teste/z_*.ppm) com tests/referencias/*.png e
 # confere os resultados de teste/resumo.txt. Imprime so o resumo; as telas diferentes vao para teste/falhas.png.
-#   conferir.py <pasta do teste> <pasta das referencias> [--referencias]
+#   conferir.py <pasta do teste> <pasta das referencias> [--referencias] [--arm64]
+# Com --arm64, os resultados sao os da bateria ARM (tests/testar-arm64.sh: teste/arm64-telas e tests/referencias-arm64).
 import glob, os, re, sys
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 T, REF = sys.argv[1], sys.argv[2]
-GERAR = len(sys.argv) > 3 and sys.argv[3] == "--referencias"
+GERAR = "--referencias" in sys.argv[3:]
+ARM64 = "--arm64" in sys.argv[3:]
 LIMITE = 9.0   # % de diferenca media aceita (relogio, CPU e animacoes mudam um pouco)
 # telas de um jogo andando, diferentes a cada partida: ficam em teste/ para olhar, sem referencia nem comparacao
 SEM_REFERENCIA = {"x_freedoom_jogando", "x_freedoom_andando"}
@@ -70,6 +72,49 @@ ESPERADO = [
     (r"telas: (\d+) de \1\b", "o menu em todas as placas de video virtuais"),
 ]
 
+# resultados esperados da bateria ARM: o teste faz o papel do firmware do Raspberry Pi (config.txt, tryboot.txt), e as
+# versoes seguintes vem do servidor falso, uma por etapa
+ESPERADO_ARM64 = [
+    (r"primeiro boot: pagina em \d+ s", "primeiro boot: o menu abre e a página do sistema responde"),
+    (r"(?m)^pagina: 200$", "pagina web"),
+    (r"diagnostico: == aparelho: ", "diagnóstico pela página, com a linha do aparelho"),
+    (r"lista de arquivos: [\[{]", "página: a lista de arquivos responde"),
+    (r"jogo leve: nes \S+, conteudo [1-9]\d*, rodou [1-9]\d*, menu 200", "jogo leve: o jogo de NES abre, roda e o menu volta"),
+    (r"disco aviso: aviso Disco de PlayStation no leitor", "CD/DVD: aviso ao pôr o disco no leitor USB"),
+    (r"voltou aviso: aviso A versão nova não ligou neste aparelho\. O ScrapCade voltou para a v\d+\.\d+",
+     "aviso de volta: diz para qual versão o ScrapCade voltou (v0.x)"),
+    (r"cartao particoes: SCRAPCADE SCRAP-DADOS", "cartão: a SCRAP-DADOS criada no primeiro boot"),
+    (r"(?m)^atualizacao boa: baixou$", "atualização: baixa a versão seguinte para a outra pasta"),
+    (r"atualizacao boa: tryboot\.txt na b/, pedido de tentativa: [1-9]", "atualização: reinicia pedindo a tentativa única da b/"),
+    (r"atualizacao boa: a/ igual", "atualização: a pasta em uso (a/) fica intacta"),
+    (r"atualizacao boa: ligou a 99\.0\.1-beta pela b/, config\.txt na b/, tryboot\.txt nao",
+     "atualização: a versão seguinte liga pela b/ e fica confirmada"),
+    (r"voltar anterior: tryboot\.txt na a/, pedido de tentativa: [1-9]", "versão anterior (y): reinicia pedindo a tentativa única da a/"),
+    (r"voltar anterior: ligou a desta compilacao pela a/, config\.txt na a/, tryboot\.txt nao",
+     "versão anterior (y): a de antes liga pela a/ e fica confirmada"),
+    (r"(?m)^nucleo que trava: baixou$", "núcleo que trava: baixa a versão"),
+    (r"nucleo que trava: pela b/, 0 bytes no registro serial", "núcleo que trava: a tentativa da b/ não escreve nada em 60 s"),
+    (r"nucleo que trava: depois ligou pela a/, b/tos-falhou: v99\.0\.2-beta, tryboot\.txt nao, tos-tentou nao",
+     "núcleo que trava: depois da falta de luz, a a/ volta e a versão fica marcada"),
+    (r"(?m)^sistema sem menu: baixou$", "sistema sem menu: baixa a versão"),
+    (r"sistema sem menu: o vigia reiniciou antes do prazo \+ 30 s",
+     "sistema sem menu: o vigia reinicia antes do prazo + 30 s, sem a linha de tryboot"),
+    (r"sistema sem menu: depois ligou pela a/, b/tos-falhou: v99\.0\.3-beta, tryboot\.txt nao, tos-tentou nao",
+     "sistema sem menu: a a/ volta e a versão fica marcada"),
+    (r"(?m)^squashfs quebrado: baixou$", "squashfs quebrado: baixa a versão"),
+    (r"squashfs quebrado: pela b/, a QEMU saiu em \d+ s \(sozinha: sim\), reinicio: [1-9]\d*, pedido de tentativa: 0",
+     "squashfs quebrado: o init reinicia sozinho"),
+    (r"squashfs quebrado: depois ligou pela a/, b/tos-falhou: v99\.0\.4-beta, tryboot\.txt nao, tos-tentou nao",
+     "squashfs quebrado: a a/ volta e a versão fica marcada"),
+    (r"luz no download: cortada no meio do download", "luz no download: a luz cai com o download pela metade"),
+    (r"(?m)^luz no download: config\.txt igual, a/ igual, tryboot\.txt nao$",
+     "luz no download: o config.txt e a a/ ficam iguais, sem tentativa marcada"),
+    (r"hash errado: config\.txt igual, a/ igual, tryboot\.txt nao, b/ sem tos-completa",
+     "hash errado: o config.txt e a a/ ficam iguais, sem tentativa marcada"),
+]
+if ARM64:
+    ESPERADO = ESPERADO_ARM64
+
 
 def mini(p):
     return Image.open(p).convert("L").resize((160, 100))
@@ -121,5 +166,5 @@ if ruins:
         folha.paste(Image.open(os.path.join(REF, n + ".png")).convert("RGB").resize((320, 200)), (330, i * 210))
         d.text((4, i * 210 + 2), n + " (agora | referencia)", fill=(255, 255, 0))
     folha.save(os.path.join(T, "falhas.png"))
-    print("telas que mudaram: teste/falhas.png")
+    print("telas que mudaram: " + ("teste/arm64-telas/falhas.png" if ARM64 else "teste/falhas.png"))
 sys.exit(1 if falhas or erros else 0)
