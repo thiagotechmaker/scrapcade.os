@@ -19,4 +19,15 @@ define LIBRETRO_CITRA_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0644 $$(find $(@D) -name citra_libretro.so | head -1) $(TARGET_DIR)/usr/lib/libretro/citra_libretro.so
 endef
 
+# ScrapCade: no ARM de 64 bits, a compilação para se o núcleo sair sem o recompilador (TOS_CONFERE_RECOMPILADOR,
+# no external.mk)
+ifeq ($(BR2_aarch64),y)
+# o OpenGL ES: o núcleo só pede o OpenGL ES com USING_GLES, que o CMakeLists dele só define no Android
+LIBRETRO_CITRA_CONF_OPTS += -DCMAKE_CXX_FLAGS="$(TARGET_CXXFLAGS) -DUSING_GLES"
+define LIBRETRO_CITRA_CONFERE_RECOMPILADOR
+	$(call TOS_CONFERE_RECOMPILADOR,citra,*/backend/arm64/emit_arm64.cpp.o)
+endef
+LIBRETRO_CITRA_POST_BUILD_HOOKS += LIBRETRO_CITRA_CONFERE_RECOMPILADOR
+endif
+
 $(eval $(cmake-package))

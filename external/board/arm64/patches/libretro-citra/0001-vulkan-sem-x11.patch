@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 21:30:00 -0300
+Subject: [PATCH] vk_platform: use the Xlib surface only when X11 is there
+
+On Linux, vk_platform.cpp always defines VK_USE_PLATFORM_XLIB_KHR, so
+vulkan.h includes <X11/Xlib.h> and the build fails on a system without
+X11 (a KMS/DRM-only Raspberry Pi image, for one):
+
+  vulkan.h:58:10: fatal error: X11/Xlib.h: No such file or directory
+
+Define it only when <X11/Xlib.h> can be found, and leave the Xlib
+surface and its instance extension out when it cannot. The libretro
+core takes its surface from the frontend (WindowSystemType::LibRetro),
+so nothing it uses changes; with X11 present the code is the same as
+before.
+
+Signed-off-by: T-Tech-Maker <T-Tech-Maker@users.noreply.github.com>
+---
+--- a/src/video_core/renderer_vulkan/vk_platform.cpp
++++ b/src/video_core/renderer_vulkan/vk_platform.cpp
+@@ -11,8 +11,10 @@
+ #define VK_USE_PLATFORM_METAL_EXT
+ #else
+ #define VK_USE_PLATFORM_WAYLAND_KHR
++#if __has_include(<X11/Xlib.h>)
+ #define VK_USE_PLATFORM_XLIB_KHR
+ #endif
++#endif
+ 
+ #include <memory>
+ #include <vector>
+@@ -147,6 +149,7 @@
+         }
+     }
+ #elif defined(VK_USE_PLATFORM_XLIB_KHR) || defined(VK_USE_PLATFORM_WAYLAND_KHR)
++#if defined(VK_USE_PLATFORM_XLIB_KHR)
+     if (window_info.type == Frontend::WindowSystemType::X11) {
+         const vk::XlibSurfaceCreateInfoKHR xlib_ci = {
+             .dpy = static_cast<Display*>(window_info.display_connection),
+@@ -157,7 +160,9 @@
+             LOG_ERROR(Render_Vulkan, "Failed to initialize Xlib surface");
+             UNREACHABLE();
+         }
+-    } else if (window_info.type == Frontend::WindowSystemType::Wayland) {
++    } else
++#endif
++    if (window_info.type == Frontend::WindowSystemType::Wayland) {
+         const vk::WaylandSurfaceCreateInfoKHR wayland_ci = {
+             .display = static_cast<wl_display*>(window_info.display_connection),
+             .surface = static_cast<wl_surface*>(window_info.render_surface),
+@@ -226,9 +231,11 @@
+         extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
+         break;
+ #elif defined(VK_USE_PLATFORM_XLIB_KHR) || defined(VK_USE_PLATFORM_WAYLAND_KHR)
++#if defined(VK_USE_PLATFORM_XLIB_KHR)
+     case Frontend::WindowSystemType::X11:
+         extensions.push_back(VK_KHR_XLIB_SURFACE_EXTENSION_NAME);
+         break;
++#endif
+     case Frontend::WindowSystemType::Wayland:
+         extensions.push_back(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
+         break;

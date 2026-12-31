@@ -18,4 +18,15 @@ define LIBRETRO_FLYCAST_INSTALL_TARGET_CMDS
 		$(TARGET_DIR)/usr/lib/libretro/flycast_libretro.so
 endef
 
+# ScrapCade: no ARM de 64 bits, a compilação para se o núcleo sair sem o recompilador (TOS_CONFERE_RECOMPILADOR,
+# no external.mk)
+ifeq ($(BR2_aarch64),y)
+# o OpenGL ES (o RetroArch do ARM é só de OpenGL ES); o -D que vem depois vale
+LIBRETRO_FLYCAST_CONF_OPTS += -DUSE_GLES=ON
+define LIBRETRO_FLYCAST_CONFERE_RECOMPILADOR
+	$(call TOS_CONFERE_RECOMPILADOR,flycast,*/core/rec-ARM64/rec_arm64.cpp.o)
+endef
+LIBRETRO_FLYCAST_POST_BUILD_HOOKS += LIBRETRO_FLYCAST_CONFERE_RECOMPILADOR
+endif
+
 $(eval $(cmake-package))

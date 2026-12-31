@@ -37,8 +37,10 @@ if [ "$SIS" = halflife ]; then
     echo "== $(date "+%d/%m %H:%M") halflife $JOGO" > /userdata/system/logs/xash3d.log
     INICIO=$(cut -d. -f1 /proc/uptime)
     /usr/bin/tos-carregando 4
+    # no cartao de ARM (tos.pasta= no cmdline) o video e so de OpenGL ES: o renderizador gles3compat do Xash3D
+    case " $(cat /proc/cmdline 2>/dev/null) " in *" tos.pasta="*) REF="-ref gles3compat" ;; *) REF= ;; esac
     ( cd "$HL" && LD_LIBRARY_PATH=/usr/lib/xash3d XASH3D_BASEDIR="$HL" XASH3D_EXTRAS_PAK1="$EXTRAS" HOME=/userdata/system \
-        /usr/bin/xash3d -game "$JOGO" -fullscreen +exec scrapcade_controle.cfg ) >> /userdata/system/logs/xash3d.log 2>&1
+        /usr/bin/xash3d -game "$JOGO" $REF -fullscreen +exec scrapcade_controle.cfg ) >> /userdata/system/logs/xash3d.log 2>&1
     [ $(( $(cut -d. -f1 /proc/uptime) - INICIO )) -lt 4 ] && \
       echo "Esse jogo não abriu. Veja logs/xash3d.log (falta a pasta $JOGO da sua cópia da Steam?)" > /tmp/tos-nao-abriu
   else

@@ -19,4 +19,15 @@ define LIBRETRO_PPSSPP_INSTALL_TARGET_CMDS
 	cp -r $(@D)/assets/. $(TARGET_DIR)/usr/share/tos/ppsspp/
 endef
 
+# ScrapCade: no ARM de 64 bits, a compilação para se o núcleo sair sem o recompilador (TOS_CONFERE_RECOMPILADOR,
+# no external.mk)
+ifeq ($(BR2_aarch64),y)
+# o OpenGL ES (o RetroArch do ARM é só de OpenGL ES)
+LIBRETRO_PPSSPP_CONF_OPTS += -DUSING_GLES2=ON
+define LIBRETRO_PPSSPP_CONFERE_RECOMPILADOR
+	$(call TOS_CONFERE_RECOMPILADOR,ppsspp,*/Core/MIPS/ARM64/Arm64Jit.cpp.o)
+endef
+LIBRETRO_PPSSPP_POST_BUILD_HOOKS += LIBRETRO_PPSSPP_CONFERE_RECOMPILADOR
+endif
+
 $(eval $(cmake-package))

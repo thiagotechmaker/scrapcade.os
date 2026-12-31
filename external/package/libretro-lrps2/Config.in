@@ -1,5 +1,5 @@
 config BR2_PACKAGE_LIBRETRO_LRPS2
 	bool "libretro-lrps2"
-	depends on BR2_x86_64
+	depends on BR2_x86_64 || BR2_aarch64
 	help
-	  Nucleo libretro: PlayStation 2 (LRPS2). So na versao de 64 bits.
+	  Nucleo libretro: PlayStation 2 (LRPS2). So nas versoes de 64 bits (PC e ARM).

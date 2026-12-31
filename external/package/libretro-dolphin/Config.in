@@ -1,5 +1,5 @@
 config BR2_PACKAGE_LIBRETRO_DOLPHIN
 	bool "libretro-dolphin"
-	depends on BR2_x86_64
+	depends on BR2_x86_64 || BR2_aarch64
 	help
-	  Nucleo libretro: GameCube e Wii (Dolphin). So na versao de 64 bits.
+	  Nucleo libretro: GameCube e Wii (Dolphin). So nas versoes de 64 bits (PC e ARM).

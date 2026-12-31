@@ -1,3 +1,15 @@
+# ScrapCade: no ARM de 64 bits, cada núcleo com recompilador confere, ao fim da compilação, que ele entrou (desenho:
+# "a construção confere um por um"). Sem o recompilador o núcleo compila e funciona, só que lento no Raspberry Pi, e
+# ninguém notaria. Uso, num gancho POST_BUILD do pacote:
+#   $(call TOS_CONFERE_RECOMPILADOR,<núcleo>,<padrão do find -path de um objeto do recompilador>)
+define TOS_CONFERE_RECOMPILADOR
+	$(Q)if [ -n "$$(find $(@D) -path '$(2)' -print -quit)" ]; then \
+		echo "$(1): recompilador para ARM de 64 bits conferido"; \
+	else \
+		echo "$(1): sem o recompilador para ARM de 64 bits"; exit 1; \
+	fi
+endef
+
 include $(sort $(wildcard $(BR2_EXTERNAL_TOS_PATH)/package/*/*.mk))
 
 # ScrapCade OS: logo da tela de boot do kernel (no lugar do pinguim), centralizada por fbcon=logo-pos:center
