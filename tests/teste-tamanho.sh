@@ -33,5 +33,14 @@ confere 32_um_byte_acima '[ $volta = 1 ]'
 pasta tos-32.squashfs=900000000 bzImage-32=49999999; roda
 confere 32_sem_initrd '[ $volta = 1 ] && echo "$saida" | grep -qx "falta: initrd-32.gz"'
 
+# ARM de 64 bits: o sistema e a partida da placa (tos-arm64.squashfs e partida-arm64-<familia>.tar.gz, do post-image
+# do Raspberry), sem bzImage nem initrd; a pasta do ARM e reconhecida pelo tos-arm64.squashfs
+pasta tos-arm64.squashfs=900000000 partida-arm64-rpi.tar.gz=49999999; roda
+confere arm64_um_byte_abaixo '[ $volta = 0 ] && echo "$saida" | grep -qx "tamanho: 949999999 bytes (limite 950000000)"'
+pasta tos-arm64.squashfs=900000000 partida-arm64-rpi.tar.gz=50000001; roda
+confere arm64_um_byte_acima '[ $volta = 1 ] && echo "$saida" | grep -qx "tamanho: passou do limite em 1 bytes"'
+pasta tos-arm64.squashfs=900000000; roda
+confere arm64_sem_partida '[ $volta = 1 ] && echo "$saida" | grep -qxF "falta: partida-arm64-*.tar.gz"'
+
 echo "teste-tamanho: $falhas falhas"
 exit $falhas

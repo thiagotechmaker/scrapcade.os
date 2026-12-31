@@ -1,0 +1,13 @@
+# ScrapCade OS: partida do Raspberry Pi. A pasta da versao em uso vem no os_prefix.
+arm_64bit=1
+os_prefix=PASTA/
+kernel=Image
+initramfs initrd.gz followkernel
+disable_splash=1
+disable_overscan=1
+disable_fw_kms_setup=1
+[pi4]
+dtoverlay=vc4-kms-v3d-pi4
+[pi5]
+dtoverlay=vc4-kms-v3d-pi5
+[all]

@@ -17,6 +17,7 @@ jobs:
           falhou=0
           for f in build-*.sh tests/*.sh external/board/*/*.sh external/board/common/initramfs/init \
                    external/board/common/initramfs/atualizacao.sh external/board/arm64/initramfs/cartao.sh \
+                   external/board/arm64/rpi/post-image.sh \
                    external/board/common/rootfs-overlay/usr/share/tos/dados.sh external/package/scrapcade/S99scrapcade \
                    $(grep -rlE '^#!/bin/(ba)?sh' external/board/common/rootfs-overlay external/board/arm64/rootfs-overlay); do
             if head -1 "$f" | grep -q bash; then bash -n "$f"; else sh -n "$f"; fi || { echo "::error file=$f::erro de sintaxe"; falhou=1; }
